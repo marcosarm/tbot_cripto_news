@@ -1,0 +1,96 @@
+[
+  {
+    "source_id": "ethereum_foundation_blog",
+    "source_name": "Ethereum Foundation Blog",
+    "source_type": "official_blog",
+    "collector": "rss",
+    "enabled": true,
+    "assets": ["ETH"],
+    "homepage_url": "https://blog.ethereum.org/",
+    "feed_url": "https://blog.ethereum.org/feed.xml",
+    "tags": ["official", "blog", "ethereum"]
+  },
+  {
+    "source_id": "bitcoin_core_releases",
+    "source_name": "Bitcoin Core Releases",
+    "source_type": "github_release",
+    "collector": "atom",
+    "enabled": true,
+    "assets": ["BTC"],
+    "homepage_url": "https://github.com/bitcoin/bitcoin/releases",
+    "feed_url": "https://github.com/bitcoin/bitcoin/releases.atom",
+    "tags": ["official", "github", "release", "bitcoin-core"]
+  },
+  {
+    "source_id": "go_ethereum_releases",
+    "source_name": "Go Ethereum Releases",
+    "source_type": "github_release",
+    "collector": "atom",
+    "enabled": true,
+    "assets": ["ETH"],
+    "homepage_url": "https://github.com/ethereum/go-ethereum/releases",
+    "feed_url": "https://github.com/ethereum/go-ethereum/releases.atom",
+    "tags": ["official", "github", "release", "geth"]
+  },
+  {
+    "source_id": "binance_announcements",
+    "source_name": "Binance Announcements",
+    "source_type": "exchange_announcement",
+    "collector": "binance_announcements",
+    "enabled": true,
+    "assets": [],
+    "homepage_url": "https://t.me/s/binance_announcements",
+    "author_handle": "binance_announcements",
+    "tags": ["exchange", "binance", "listing", "delisting", "maintenance"],
+    "metadata": {
+      "channel_url": "https://t.me/s/binance_announcements",
+      "official_reference_url": "https://www.binance.com/en/support/announcement"
+    }
+  },
+  {
+    "source_id": "binance_spot_api_changelog",
+    "source_name": "Binance Spot API Changelog",
+    "source_type": "exchange_announcement",
+    "collector": "html_changelog",
+    "enabled": false,
+    "assets": [],
+    "homepage_url": "https://developers.binance.com/docs/binance-spot-api-docs",
+    "tags": ["exchange", "binance", "api", "changelog"],
+    "metadata": {
+      "reason_disabled": "Registered for a future HTML changelog collector."
+    }
+  },
+  {
+    "source_id": "ethereum_roadmap_static",
+    "source_name": "Ethereum Roadmap",
+    "source_type": "project_calendar",
+    "collector": "static_schedule",
+    "enabled": true,
+    "assets": ["ETH"],
+    "homepage_url": "https://ethereum.org/en/roadmap/",
+    "tags": ["official", "roadmap", "ethereum", "upgrade"],
+    "metadata": {
+      "source_note": "Roadmap items are not exact launch times. Treat them as planned-event context, not trade timestamps.",
+      "schedule_items": [
+        {
+          "schedule_id": "ethereum_roadmap_pectra",
+          "title": "Ethereum Pectra roadmap item",
+          "description": "Pectra is tracked as an Ethereum roadmap upgrade context item from ethereum.org.",
+          "assets": ["ETH"],
+          "source_url": "https://ethereum.org/en/roadmap/",
+          "status": "roadmap",
+          "time_precision": "unknown"
+        },
+        {
+          "schedule_id": "ethereum_roadmap_prague_osaka",
+          "title": "Ethereum Prague/Osaka roadmap item",
+          "description": "Prague/Osaka is tracked as an Ethereum roadmap upgrade context item from ethereum.org.",
+          "assets": ["ETH"],
+          "source_url": "https://ethereum.org/en/roadmap/",
+          "status": "roadmap",
+          "time_precision": "unknown"
+        }
+      ]
+    }
+  }
+]

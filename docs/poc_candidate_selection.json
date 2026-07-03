@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-06-24",
+  "selected_symbol": "XRPUSDC",
+  "selected_asset": "XRP",
+  "selected_exchange": "binance_spot",
+  "selected_event": {
+    "source_name": "Binance Announcements",
+    "source_url": "https://www.binance.com/en/support/announcement/detail/62a6eb8ae962461abea07b371ee51b9d",
+    "title": "Binance Launches Zero Fee Promotion on BNB/USDC, ADA/USDC, TRX/USDC and XRP/USDC Trading Pairs for VIP 2 - 9 Users and Spot Liquidity Providers",
+    "published_at_utc": "2025-08-05T08:00:00Z",
+    "event_start_utc": "2025-08-12T00:00:00Z",
+    "event_end_utc": "2025-10-11T23:59:00Z",
+    "affected_pairs": ["BNB/USDC", "ADA/USDC", "TRX/USDC", "XRP/USDC"],
+    "trade_hypothesis": "volatility_liquidity_regime_change"
+  },
+  "candidate_scores": [
+    {
+      "symbol": "XRPUSDC",
+      "score": 9,
+      "reason": "Official Binance dated event directly affects the pair, local spot market data is strong, and XRP is more news-sensitive than large majors."
+    },
+    {
+      "symbol": "DOGEUSDC",
+      "score": 7,
+      "reason": "Strong local spot market data and high news sensitivity, but first-pass official dated event coverage is sparser."
+    },
+    {
+      "symbol": "BNBUSDC",
+      "score": 7,
+      "reason": "Strong data and official sources, but Binance/BNB coupling makes attribution less clean for a first POC."
+    }
+  ],
+  "local_smoke": {
+    "command_exchange": "binance_spot",
+    "day": "2025-08-12",
+    "hours": "0-0",
+    "symbol": "XRPUSDC",
+    "direction": "long",
+    "hold_s": 900,
+    "qty": 10.0,
+    "fills_csv": "runs/candidate_selection_xrpusdc_20250812_spot_smoke/fills.csv",
+    "net_pnl_usdt": -0.015408,
+    "formal_research_ready": false
+  },
+  "harvested_event_dataset": {
+    "events_jsonl": "data/raw/binance_xrpusdc_zero_fee_events.jsonl",
+    "manifest_json": "data/processed/binance_xrpusdc_zero_fee_manifest.json",
+    "report_md": "data/processed/binance_xrpusdc_zero_fee_report.md",
+    "event_id": "da11fa64b7ac173a199289310275dcfac866ad4df60adfe1f8030ab7a514db2a",
+    "published_at_utc": "2025-08-05T08:00:17.834000+00:00",
+    "event_time_utc": "2025-08-12T00:00:00+00:00",
+    "assets": ["ADA", "BNB", "TRX", "XRP"],
+    "source_mode": "harvested_binance_cms_article_detail"
+  },
+  "btengine_matrix": {
+    "runs_dir": "runs/binance_xrpusdc_zero_fee_matrix",
+    "summary_json": "runs/binance_xrpusdc_zero_fee_matrix/summary.json",
+    "report_md": "runs/binance_xrpusdc_zero_fee_matrix/report.md",
+    "exchange": "binance_spot",
+    "symbol": "XRPUSDC",
+    "direction": "long",
+    "qty": 10.0,
+    "entry_time_utc": "2025-08-12T00:00:00+00:00",
+    "executed": 5,
+    "failed": 0,
+    "formal_research_ready": false,
+    "best_run": {
+      "hold_s": 14400,
+      "net_pnl_usdt": 0.144602,
+      "net_bps": 46.184
+    }
+  },
+  "same_day_baseline_900s": {
+    "events_jsonl": "data/raw/baseline_xrpusdc_same_day_available_hours_events.jsonl",
+    "runs_dir": "runs/baseline_xrpusdc_same_day_available_hours_900s",
+    "summary_json": "runs/baseline_xrpusdc_same_day_available_hours_900s/summary.json",
+    "comparison_json": "runs/baseline_xrpusdc_same_day_available_hours_900s/comparison_900s.json",
+    "control_times_utc": [
+      "2025-08-12T01:00:00Z",
+      "2025-08-12T02:00:00Z",
+      "2025-08-12T03:00:00Z",
+      "2025-08-12T04:00:00Z",
+      "2025-08-12T05:00:00Z",
+      "2025-08-12T06:00:00Z",
+      "2025-08-12T07:00:00Z"
+    ],
+    "hold_s": 900,
+    "baseline_runs": 7,
+    "baseline_net_pnl_usdt_mean": -0.04752214285714236,
+    "baseline_net_pnl_usdt_max": 0.0954955,
+    "event_net_pnl_usdt": 0.074637,
+    "event_rank_1_is_best": 2,
+    "event_percentile_including_equal": 0.8571428571428571,
+    "beats_all_baselines": false,
+    "formal_research_ready": false
+  },
+  "pre_announcement_baseline_900s": {
+    "events_jsonl": "data/raw/baseline_xrpusdc_pre_announcement_7d_00_07_events.jsonl",
+    "runs_dir": "runs/baseline_xrpusdc_pre_announcement_7d_00_07_900s",
+    "summary_json": "runs/baseline_xrpusdc_pre_announcement_7d_00_07_900s/summary.json",
+    "comparison_json": "runs/baseline_xrpusdc_pre_announcement_7d_00_07_900s/comparison_900s.json",
+    "control_window_start_utc": "2025-07-29T00:00:00Z",
+    "control_window_end_utc": "2025-08-04T07:00:00Z",
+    "control_hours_utc": [0, 1, 2, 3, 4, 5, 6, 7],
+    "hold_s": 900,
+    "controls_executed": 56,
+    "baseline_runs": 48,
+    "ignored_runs_without_net_pnl": 8,
+    "baseline_net_pnl_usdt_mean": -0.04801866364583362,
+    "baseline_net_pnl_usdt_median": -0.045077249999999514,
+    "baseline_net_pnl_usdt_max": 0.21877100000000355,
+    "baseline_net_pnl_usdt_min": -0.40668649999999623,
+    "event_net_pnl_usdt": 0.07463700000000165,
+    "event_net_bps": 23.838070903865106,
+    "event_rank_1_is_best": 6,
+    "event_percentile_including_equal": 0.8958333333333334,
+    "net_pnl_usdt_minus_mean": 0.12265566364583527,
+    "beats_all_baselines": false,
+    "formal_research_ready": false,
+    "interpretation": "The event remains above the larger pre-announcement baseline average but does not beat all controls."
+  },
+  "cross_pair_zero_fee_900s": {
+    "summary_json": "runs/cross_pair_zero_fee_900s/summary.json",
+    "report_md": "runs/cross_pair_zero_fee_900s/report.md",
+    "symbols": 4,
+    "compared": 2,
+    "event_no_fills": 2,
+    "beats_all_baselines": 0,
+    "rows": [
+      {
+        "symbol": "ADAUSDC",
+        "status": "event_no_fills"
+      },
+      {
+        "symbol": "BNBUSDC",
+        "status": "compared",
+        "event_net_pnl_usdt": -6.343977674998243,
+        "event_net_bps": -7.875951141765215,
+        "baseline_runs": 7,
+        "baseline_net_pnl_usdt_mean": -5.401030391428678,
+        "rank_1_is_best": 4,
+        "beats_all_baselines": false
+      },
+      {
+        "symbol": "TRXUSDC",
+        "status": "event_no_fills"
+      },
+      {
+        "symbol": "XRPUSDC",
+        "status": "compared",
+        "event_net_pnl_usdt": 0.074637,
+        "event_net_bps": 23.838070903865106,
+        "baseline_runs": 7,
+        "baseline_net_pnl_usdt_mean": -0.04752214285714236,
+        "rank_1_is_best": 2,
+        "beats_all_baselines": false
+      }
+    ],
+    "interpretation": "The single-event long/900s thesis is not promoted: no comparable symbol beat all same-day baselines, and two affected symbols had no event fills in local replay."
+  },
+  "xrpusdc_direction_comparison_900s": {
+    "summary_json": "runs/xrpusdc_direction_comparison_900s/summary.json",
+    "report_md": "runs/xrpusdc_direction_comparison_900s/report.md",
+    "best_direction": "long",
+    "beats_all_baselines": 0,
+    "rows": [
+      {
+        "direction": "long",
+        "event_net_pnl_usdt": 0.074637,
+        "event_net_bps": 23.838070903865106,
+        "baseline_runs": 7,
+        "baseline_net_pnl_usdt_mean": -0.04752214285714236,
+        "net_pnl_usdt_minus_mean": 0.122159142857144,
+        "rank_1_is_best": 2,
+        "percentile_including_equal": 0.8571428571428571,
+        "beats_all_baselines": false
+      },
+      {
+        "direction": "short",
+        "event_net_pnl_usdt": -0.154355500000002,
+        "event_net_bps": -49.32431136959225,
+        "baseline_runs": 7,
+        "baseline_net_pnl_usdt_mean": -0.017522142857142497,
+        "net_pnl_usdt_minus_mean": -0.13683335714285952,
+        "rank_1_is_best": 7,
+        "percentile_including_equal": 0.14285714285714285,
+        "beats_all_baselines": false
+      }
+    ],
+    "interpretation": "Short is worse than long and worse than its same-day baseline mean; long remains the better diagnostic direction but is still not promoted."
+  },
+  "next_blockers": [
+    "Expand beyond this one official event before judging edge.",
+    "Investigate why ADAUSDC and TRXUSDC produced no event fills before using them in formal comparison.",
+    "Run pre-event offset and larger-horizon matrices before judging edge."
+  ]
+}
