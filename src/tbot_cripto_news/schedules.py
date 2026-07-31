@@ -135,6 +135,7 @@ def parse_static_schedule_events(
             "collector": source.collector,
             "source_id": source.source_id,
             "schedule_id": item.get("schedule_id"),
+            "event_type": item.get("event_type"),
             "status": item.get("status", "planned"),
             "event_time_precision": item.get("time_precision", "unknown"),
             "window_start": item.get("window_start"),

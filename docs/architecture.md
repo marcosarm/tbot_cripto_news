@@ -13,11 +13,14 @@ flowchart LR
     C --> D["NewsEvent canonico"]
     D --> E["Deduplicacao e enriquecimento"]
     E --> F["Base historica"]
-    F --> G["Rotulagem com btengine"]
-    G --> H["Auditoria contra baselines"]
-    H --> I["Treino e validacao"]
-    I --> J["Paper trading"]
-    J --> K["Execucao Binance"]
+    F --> G["Descoberta com candles"]
+    G --> H["Filtro de impacto GitHub"]
+    H --> I["Baseline sem evento"]
+    I --> J["Rotulagem com btengine"]
+    J --> K["Auditoria contra baselines"]
+    K --> L["Treino e validacao"]
+    L --> M["Paper trading"]
+    M --> N["Execucao Binance"]
 ```
 
 ## Camadas
@@ -31,10 +34,12 @@ Exemplos:
 - posts de X/Twitter de contas oficiais;
 - comunicados de exchanges;
 - blogs oficiais e RSS;
-- GitHub releases;
+- GitHub releases, tags e commits de repositorios oficiais;
+- GitHub de clientes/ecossistema com escopo marcado, como Firedancer/Jito para SOL;
 - calendarios de unlock, upgrade e governance.
 
 Cada coletor deve armazenar o payload original e preencher `observed_at`. O horario de publicacao declarado pela fonte deve ser mantido separado.
+Eventos de GitHub devem preservar owner/repo, ref ou SHA, URL da API e tipo (`github_release`, `github_tag`, `github_commit`) em metadados. A coleta GitHub aceita janela historica controlada (`since`/`until`) e paginacao limitada para evitar misturar backfill amplo com coleta operacional recente. Fontes de ecossistema que nao sejam o repositorio oficial principal devem carregar `source_note` explicando o escopo. Commits sao ruidosos por natureza e entram como evidencia fraca ate serem filtrados por recorrencia, texto e reacao de mercado.
 
 ### 2. Normalizacao
 
@@ -84,7 +89,33 @@ Metricas iniciais:
 
 O `btengine` deve ser usado para simular as regras de entrada, saida, custos e liquidez. Retorno simples depois da noticia serve para pesquisa, mas nao para promocao operacional.
 
-### 5. Auditoria de pesquisa
+### 5. Baseline de descoberta
+
+Eventos GitHub podem passar antes por um filtro deterministico de impacto textual/tecnico para reduzir ruido antes da comparacao contra controles.
+
+Regras:
+
+- releases, upgrades, mainnet, consenso, runtime, validator, security e caminhos centrais de codigo recebem peso positivo;
+- docs, CI, testes, formatacao, exemplos e dependency bumps recebem penalidade;
+- drafts sao bloqueados para pesquisa mesmo quando o texto parece forte;
+- `filter-github-impact` gera CSV de scores, JSONL filtrado e relatorio Markdown com fronteira `research_only`;
+- `filter-events` separa subconjuntos por `source_id`, ativo, simbolo ou tipo de evento para comparar familias de fontes sem misturar repositorios;
+- o filtro nao aprova sinal; ele apenas define a subamostra que volta para `build-news-sensitivity` e `compare-news-sensitivity-baseline`.
+
+Antes de enviar um candidato para `btengine`, a sensibilidade pos-evento deve ser comparada contra horarios sem evento no mesmo simbolo, horizonte, benchmark e janela de candles.
+
+Regras:
+
+- gerar controles deterministicos e auditaveis, excluindo uma zona ao redor dos eventos reais;
+- comparar mediana de `max_abs_excursion_bps` do evento contra mediana, p75 e p90 dos controles;
+- tratar `strong_discovery_candidate` apenas como permissao para pesquisa mais cara, nao como sinal;
+- manter `research_only`, `real_trading=false` e `promotion_claim=false`;
+- depriorizar candidatos que so parecem fortes no ranking bruto, mas ficam abaixo dos controles.
+- quando uma familia de fonte sobrevive apenas como `continue_research`, ampliar historico e refazer candles/controles frescos antes de qualquer matriz `btengine`.
+
+Essa camada evita gastar backtests em moedas que se moveram apenas porque ja estavam volateis no periodo.
+
+### 6. Auditoria de pesquisa
 
 A auditoria consolida comparacoes `btengine` contra baselines antes de qualquer leitura de edge.
 
@@ -98,7 +129,7 @@ Regras:
 
 Essa camada produz fila de pesquisa, nao autorizacao operacional.
 
-### 6. Modelagem
+### 7. Modelagem
 
 O modelo deve responder perguntas separadas:
 
@@ -107,7 +138,7 @@ O modelo deve responder perguntas separadas:
 - O efeito aparece antes de custos, slippage e atraso de coleta?
 - A oportunidade sobrevive fora da amostra?
 
-### 7. Execucao
+### 8. Execucao
 
 Execucao real so deve consumir sinais promovidos. Cada sinal precisa registrar:
 

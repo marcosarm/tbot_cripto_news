@@ -43,3 +43,6 @@ def test_parse_binance_telegram_listing_event() -> None:
     assert event.direction_hint == DirectionHint.VOLATILITY
     assert event.metadata["telegram_permalink"] == "https://t.me/binance_announcements/8620"
     assert event.metadata["event_time_precision"] == "minute"
+    assert event.metadata["binance_event_kind"] == "listing"
+    assert event.metadata["event_type"] == "binance_listing"
+    assert "binance_listing" in event.tags

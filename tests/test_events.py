@@ -61,6 +61,22 @@ def test_news_event_jsonl_round_trip() -> None:
     assert restored == event
 
 
+def test_news_event_accepts_single_character_numeric_asset() -> None:
+    event = NewsEvent.create(
+        observed_at=datetime(2026, 6, 24, 12, 0, tzinfo=timezone.utc),
+        source_type=SourceType.EXCHANGE_ANNOUNCEMENT,
+        source_name="Binance",
+        source_url="https://example.test/listing",
+        raw_text="Binance Futures will launch 4USDT.",
+        assets=["4"],
+        raw_payload={"symbol": "4USDT"},
+        published_at=datetime(2026, 6, 24, 11, 0, tzinfo=timezone.utc),
+        direction_hint=DirectionHint.VOLATILITY,
+    )
+
+    assert event.assets == ("4",)
+
+
 def test_news_event_rejects_naive_datetime() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         NewsEvent.create(

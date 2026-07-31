@@ -15,6 +15,8 @@ class SourceType(str, Enum):
     EXCHANGE_ANNOUNCEMENT = "exchange_announcement"
     PROJECT_CALENDAR = "project_calendar"
     GITHUB_RELEASE = "github_release"
+    GITHUB_TAG = "github_tag"
+    GITHUB_COMMIT = "github_commit"
     GOVERNANCE = "governance"
     SECURITY_ADVISORY = "security_advisory"
     REGULATORY = "regulatory"
@@ -47,7 +49,7 @@ def stable_json_hash(payload: Any) -> str:
 
 def normalize_asset(asset: str) -> str:
     normalized = asset.strip().upper()
-    if not re.fullmatch(r"[A-Z0-9]{2,20}", normalized):
+    if not re.fullmatch(r"[A-Z0-9]{1,20}", normalized):
         raise ValueError(f"invalid asset symbol: {asset!r}")
     return normalized
 

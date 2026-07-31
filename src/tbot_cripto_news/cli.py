@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import timezone
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,13 @@ from .baseline import (
     write_baseline_events,
 )
 from .artifact_index import build_research_artifact_index, write_artifact_index_outputs
-from .binance_announcements import article_code_from_url, collect_binance_article_detail_source
+from .binance_announcements import (
+    article_code_from_url,
+    collect_binance_article_detail_source,
+    collect_binance_article_list_source,
+)
+from .binance_filter import build_binance_event_filter_report
+from .cohort_aggregation import build_publication_cohort_aggregation_report
 from .btengine_adapter import (
     build_btengine_runs_summary,
     build_entry_exit_plans_from_events,
@@ -23,15 +30,27 @@ from .btengine_adapter import (
     load_btengine_candidate_events,
 )
 from .datasets import split_research_dataset, write_research_dataset
+from .discovery import (
+    build_event_candle_coverage_report,
+    build_news_sensitivity_baseline_comparison_report,
+    build_news_sensitivity_report,
+    build_publication_cohort_sensitivity_report,
+    parse_symbol_path_map,
+    parse_symbol_map,
+)
 from .events import utc_now
 from .feeds import collect_feed_source
+from .github_sources import collect_github_source
+from .github_impact import build_github_impact_report
+from .market_data import collect_binance_klines_to_csv
 from .market_labels import build_labels_from_events
 from .manifest import build_dataset_manifest, write_manifest_outputs
 from .poc import run_xrpusdc_poc
 from .research_audit import build_research_audit, write_research_audit_outputs
 from .schedules import collect_schedule_source
+from .schedule_filter import build_schedule_event_filter_report
 from .sources import load_sources, select_sources
-from .storage import append_events_jsonl, iter_events_jsonl
+from .storage import append_events_jsonl, filter_events_jsonl, iter_events_jsonl
 from .telegram import collect_telegram_source
 
 
@@ -39,6 +58,62 @@ def _existing_event_keys(path: Path) -> set[tuple[str, str]]:
     if not path.exists():
         return set()
     return {(event.event_id, event.dedupe_key) for event in iter_events_jsonl(path)}
+
+
+def _existing_binance_article_codes(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+    codes: set[str] = set()
+    for event in iter_events_jsonl(path):
+        code = str(event.metadata.get("binance_article_code") or "").strip()
+        if code:
+            codes.add(code)
+    return codes
+
+
+def _binance_article_code_from_json_row(row: Any) -> str | None:
+    if not isinstance(row, dict):
+        return None
+    for key in ("binance_article_code", "article_code", "articleCode", "code"):
+        code = str(row.get(key) or "").strip()
+        if code and code != "000000":
+            return code
+    metadata = row.get("metadata")
+    if isinstance(metadata, dict):
+        code = str(metadata.get("binance_article_code") or "").strip()
+        if code:
+            return code
+    raw_payload = row.get("raw_payload")
+    if isinstance(raw_payload, dict):
+        data = raw_payload.get("data")
+        if isinstance(data, dict):
+            code = str(data.get("code") or "").strip()
+            if code:
+                return code
+        code = str(raw_payload.get("article_code") or raw_payload.get("articleCode") or "").strip()
+        if code:
+            return code
+    return None
+
+
+def _read_binance_article_code_file(path: Path) -> set[str]:
+    codes: set[str] = set()
+    if not path.exists():
+        raise FileNotFoundError(f"Binance article code file not found: {path}")
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("{"):
+            try:
+                code = _binance_article_code_from_json_row(json.loads(line))
+            except json.JSONDecodeError:
+                code = None
+            if code:
+                codes.add(code)
+                continue
+        codes.add(line)
+    return codes
 
 
 def _write_deduped_events(
@@ -133,10 +208,94 @@ def collect_schedules_command(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def collect_github_command(args: argparse.Namespace) -> dict[str, Any]:
+    sources = load_sources(args.sources)
+    selected = select_sources(
+        sources,
+        source_ids=set(args.source_id) if args.source_id else None,
+        collector_types={"github_api"},
+        include_disabled=args.include_disabled,
+    )
+    observed_at = utc_now().astimezone(timezone.utc)
+    output_path = Path(args.output)
+    token = args.github_token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    github_since = parse_utc_datetime(args.github_since) if args.github_since else None
+    github_until = parse_utc_datetime(args.github_until) if args.github_until else None
+    source_events = []
+    source_errors = []
+    for source in selected:
+        try:
+            events = collect_github_source(
+                source,
+                observed_at=observed_at,
+                limit=args.limit_per_source,
+                timeout_seconds=args.timeout_s,
+                token=token,
+                since=github_since,
+                until=github_until,
+                per_event_limit=args.per_event_limit,
+                max_pages=args.max_pages,
+            )
+        except Exception as exc:  # pragma: no cover - exact network failures vary by API edge.
+            source_errors.append(
+                {
+                    "source_id": source.source_id,
+                    "error_type": type(exc).__name__,
+                    "error": str(exc),
+                }
+            )
+            if args.fail_fast:
+                raise
+            continue
+        source_events.append((source.source_id, events))
+
+    result = _write_deduped_events(
+        output_path=output_path,
+        source_events=source_events,
+        dry_run=args.dry_run,
+    )
+    return {
+        **result,
+        "selected_sources": len(selected),
+        "failed_sources": len(source_errors),
+        "source_errors": source_errors,
+        "dry_run": bool(args.dry_run),
+        "output": str(output_path),
+        "observed_at": observed_at.isoformat(),
+        "github_since": github_since.isoformat() if github_since else None,
+        "github_until": github_until.isoformat() if github_until else None,
+        "per_event_limit": args.per_event_limit,
+        "max_pages": args.max_pages,
+        "research_boundary": {
+            "mode": "research_only",
+            "real_trading": False,
+            "promotion_claim": False,
+        },
+    }
+
+
 def collect_binance_announcements_command(args: argparse.Namespace) -> dict[str, Any]:
     sources = load_sources(args.sources)
     article_codes = list(getattr(args, "article_code", None) or [])
     article_codes.extend(article_code_from_url(url) for url in (getattr(args, "article_url", None) or []))
+    cms_list = bool(getattr(args, "cms_list", False))
+    page_size = int(getattr(args, "page_size", 50))
+    max_pages = int(getattr(args, "max_pages", 1))
+    timeout_s = float(getattr(args, "timeout_s", 20.0))
+    request_delay_s = float(getattr(args, "request_delay_s", 0.0))
+    detail_retries = int(getattr(args, "detail_retries", 0))
+    max_detail_candidates = getattr(args, "max_detail_candidates", None)
+    max_detail_candidates = int(max_detail_candidates) if max_detail_candidates is not None else None
+    title_event_types = set(getattr(args, "title_event_type", None) or [])
+    skip_list_errors = bool(getattr(args, "skip_list_errors", False))
+    skip_detail_errors = bool(getattr(args, "skip_detail_errors", False))
+    output_path = Path(args.output)
+    exclude_article_codes = {str(code).strip() for code in (getattr(args, "exclude_article_code", None) or []) if str(code).strip()}
+    for exclude_path in getattr(args, "exclude_article_code_file", None) or []:
+        exclude_article_codes.update(_read_binance_article_code_file(Path(exclude_path)))
+    skip_existing_output_codes = bool(getattr(args, "skip_existing_output_codes", False))
+    if skip_existing_output_codes:
+        exclude_article_codes.update(_existing_binance_article_codes(output_path))
     selected = select_sources(
         sources,
         source_ids=set(args.source_id) if args.source_id else {"binance_announcements"},
@@ -144,23 +303,47 @@ def collect_binance_announcements_command(args: argparse.Namespace) -> dict[str,
         include_disabled=args.include_disabled,
     )
     observed_at = utc_now().astimezone(timezone.utc)
-    output_path = Path(args.output)
+    source_events = []
+    cms_list_errors: list[dict[str, str]] = []
+    cms_detail_errors: list[dict[str, str]] = []
+    cms_detail_candidates: list[str] = []
+    cms_excluded_candidates: list[str] = []
+    cms_detail_attempts: list[str] = []
+    for source in selected:
+        if article_codes:
+            events = collect_binance_article_detail_source(
+                source,
+                article_codes=article_codes,
+                observed_at=observed_at,
+                limit=args.limit_per_source,
+            )
+        elif cms_list:
+            events = collect_binance_article_list_source(
+                source,
+                observed_at=observed_at,
+                limit=args.limit_per_source,
+                max_detail_candidates=max_detail_candidates,
+                exclude_article_codes=exclude_article_codes or None,
+                page_size=page_size,
+                max_pages=max_pages,
+                timeout_seconds=timeout_s,
+                request_delay_seconds=request_delay_s,
+                detail_retries=detail_retries,
+                title_event_types=title_event_types or None,
+                skip_list_errors=skip_list_errors,
+                list_error_sink=cms_list_errors,
+                skip_detail_errors=skip_detail_errors,
+                detail_error_sink=cms_detail_errors,
+                detail_candidate_sink=cms_detail_candidates,
+                excluded_candidate_sink=cms_excluded_candidates,
+                detail_attempt_sink=cms_detail_attempts,
+            )
+        else:
+            events = collect_telegram_source(source, observed_at=observed_at, limit=args.limit_per_source)
+        source_events.append((source.source_id, events))
     result = _write_deduped_events(
         output_path=output_path,
-        source_events=[
-            (
-                source.source_id,
-                collect_binance_article_detail_source(
-                    source,
-                    article_codes=article_codes,
-                    observed_at=observed_at,
-                    limit=args.limit_per_source,
-                )
-                if article_codes
-                else collect_telegram_source(source, observed_at=observed_at, limit=args.limit_per_source),
-            )
-            for source in selected
-        ],
+        source_events=source_events,
         dry_run=args.dry_run,
     )
     return {
@@ -170,6 +353,34 @@ def collect_binance_announcements_command(args: argparse.Namespace) -> dict[str,
         "output": str(output_path),
         "observed_at": observed_at.isoformat(),
         "article_codes": article_codes,
+        "cms_list": cms_list,
+        "page_size": page_size,
+        "max_pages": max_pages,
+        "timeout_s": timeout_s,
+        "request_delay_s": request_delay_s,
+        "detail_retries": detail_retries,
+        "max_detail_candidates": max_detail_candidates,
+        "exclude_article_code_count": len(exclude_article_codes),
+        "exclude_article_codes": sorted(exclude_article_codes),
+        "skip_existing_output_codes": skip_existing_output_codes,
+        "title_event_types": sorted(title_event_types),
+        "skip_list_errors": skip_list_errors,
+        "skip_detail_errors": skip_detail_errors,
+        "cms_excluded_candidate_codes": cms_excluded_candidates,
+        "cms_excluded_candidate_count": len(cms_excluded_candidates),
+        "cms_detail_candidate_codes": cms_detail_candidates,
+        "cms_detail_candidate_count": len(cms_detail_candidates),
+        "cms_detail_attempt_codes": cms_detail_attempts,
+        "cms_detail_attempt_count": len(cms_detail_attempts),
+        "cms_list_errors": cms_list_errors,
+        "cms_list_error_count": len(cms_list_errors),
+        "cms_detail_errors": cms_detail_errors,
+        "cms_detail_error_count": len(cms_detail_errors),
+        "research_boundary": {
+            "mode": "research_only",
+            "real_trading": False,
+            "promotion_claim": False,
+        },
     }
 
 
@@ -202,6 +413,152 @@ def build_labels_command(args: argparse.Namespace) -> dict[str, Any]:
         default_quote_asset=args.default_quote_asset,
         data_manifest_path=args.data_manifest_path,
         append=args.append,
+    )
+
+
+def collect_binance_klines_command(args: argparse.Namespace) -> dict[str, Any]:
+    return collect_binance_klines_to_csv(
+        output_path=args.output,
+        symbol=args.symbol,
+        interval=args.interval,
+        start=parse_utc_datetime(args.start),
+        end=parse_utc_datetime(args.end),
+        market=args.market,
+        limit=args.limit,
+        timeout_seconds=args.timeout_s,
+    )
+
+
+def build_news_sensitivity_command(args: argparse.Namespace) -> dict[str, Any]:
+    horizons_s = tuple(args.horizon_s or [3600, 14400, 86400])
+    return build_news_sensitivity_report(
+        events_path=args.input,
+        event_output_path=args.event_output,
+        score_output_path=args.score_output,
+        report_output_path=args.report_output,
+        candle_paths=parse_symbol_path_map(args.candle),
+        candles_dir=args.candles_dir,
+        candle_interval=args.candle_interval,
+        horizons_s=horizons_s,
+        exchange=args.exchange,
+        default_quote_asset=args.default_quote_asset,
+        symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
+        include_baselines=args.include_baselines,
+        benchmark_symbol=args.benchmark_symbol,
+        benchmark_candles_path=args.benchmark_candles,
+        min_events=args.min_events,
+        max_events=args.max_events,
+    )
+
+
+def build_publication_cohort_sensitivity_command(args: argparse.Namespace) -> dict[str, Any]:
+    horizons_s = tuple(args.horizon_s or [300, 900, 3600, 14400, 86400])
+    return build_publication_cohort_sensitivity_report(
+        events_path=args.input,
+        output_path=args.output,
+        target_markets=parse_symbol_map(args.target_market),
+        candle_paths=parse_symbol_path_map(args.candle),
+        candles_dir=args.candles_dir,
+        candle_interval=args.candle_interval,
+        horizons_s=horizons_s,
+        exchange=args.exchange,
+        default_quote_asset=args.default_quote_asset,
+        event_symbols={symbol.upper() for symbol in args.event_symbol} if args.event_symbol else None,
+        include_baselines=args.include_baselines,
+        benchmark_symbol=args.benchmark_symbol,
+        benchmark_candles_path=args.benchmark_candles,
+        max_events=args.max_events,
+    )
+
+
+def build_publication_cohort_aggregation_command(args: argparse.Namespace) -> dict[str, Any]:
+    return build_publication_cohort_aggregation_report(
+        contract_path=args.contract,
+        output_dir=args.output_dir,
+        base_dir=args.base_dir,
+    )
+
+
+def audit_event_candle_coverage_command(args: argparse.Namespace) -> dict[str, Any]:
+    horizons_s = tuple(args.horizon_s or [3600, 14400, 86400])
+    return build_event_candle_coverage_report(
+        events_path=args.input,
+        output_path=args.output,
+        report_output_path=args.report_output,
+        candle_paths=parse_symbol_path_map(args.candle),
+        candles_dir=args.candles_dir,
+        candle_interval=args.candle_interval,
+        horizons_s=horizons_s,
+        exchange=args.exchange,
+        default_quote_asset=args.default_quote_asset,
+        symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
+        include_baselines=args.include_baselines,
+        max_events=args.max_events,
+    )
+
+
+def compare_news_sensitivity_baseline_command(args: argparse.Namespace) -> dict[str, Any]:
+    return build_news_sensitivity_baseline_comparison_report(
+        event_rows_path=args.event_rows,
+        baseline_rows_path=args.baseline_rows,
+        comparison_output_path=args.output,
+        report_output_path=args.report_output,
+        min_events=args.min_events,
+        min_baselines=args.min_baselines,
+        symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
+        event_types={event_type.lower() for event_type in args.event_type} if args.event_type else None,
+        horizons_s={int(horizon_s) for horizon_s in args.horizon_s} if args.horizon_s else None,
+    )
+
+
+def filter_github_impact_command(args: argparse.Namespace) -> dict[str, Any]:
+    return build_github_impact_report(
+        input_path=args.input,
+        score_output_path=args.score_output,
+        events_output_path=args.events_output,
+        report_output_path=args.report_output,
+        min_impact_score=args.min_impact_score,
+        assets={asset.upper() for asset in args.asset} if args.asset else None,
+        symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
+        event_types={event_type.lower() for event_type in args.event_type} if args.event_type else None,
+    )
+
+
+def filter_binance_announcements_command(args: argparse.Namespace) -> dict[str, Any]:
+    return build_binance_event_filter_report(
+        input_path=args.input,
+        events_output_path=args.events_output,
+        audit_output_path=args.audit_output,
+        report_output_path=args.report_output,
+        event_types={event_type.lower() for event_type in args.event_type} if args.event_type else None,
+        quote_assets=args.quote_asset,
+        reject_retrospective_event_time=args.reject_retrospective_event_time,
+    )
+
+
+def filter_schedule_events_command(args: argparse.Namespace) -> dict[str, Any]:
+    return build_schedule_event_filter_report(
+        input_path=args.input,
+        events_output_path=args.events_output,
+        audit_output_path=args.audit_output,
+        report_output_path=args.report_output,
+        source_types={source_type.lower() for source_type in args.source_type} if args.source_type else None,
+        allowed_time_precisions={precision.lower() for precision in args.allowed_time_precision}
+        if args.allowed_time_precision
+        else None,
+        quote_assets=args.quote_asset,
+    )
+
+
+def filter_events_command(args: argparse.Namespace) -> dict[str, Any]:
+    return filter_events_jsonl(
+        input_path=args.input,
+        output_path=args.output,
+        source_ids=set(args.source_id) if args.source_id else None,
+        assets={asset.upper() for asset in args.asset} if args.asset else None,
+        symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
+        event_types={event_type.lower() for event_type in args.event_type} if args.event_type else None,
+        limit=args.limit,
     )
 
 
@@ -428,15 +785,64 @@ def build_parser() -> argparse.ArgumentParser:
     collect_schedules.add_argument("--dry-run", action="store_true", help="Collect and deduplicate without writing output.")
     collect_schedules.set_defaults(func=collect_schedules_command)
 
+    collect_github = subparsers.add_parser(
+        "collect-github",
+        help="Collect GitHub API releases, tags and commits from official project repositories.",
+    )
+    collect_github.add_argument("--sources", default="config/sources.json", help="Path to source registry JSON.")
+    collect_github.add_argument("--output", default="data/raw/news_events.jsonl", help="Output events JSONL path.")
+    collect_github.add_argument("--source-id", action="append", help="Collect only this source_id. Can be repeated.")
+    collect_github.add_argument("--include-disabled", action="store_true", help="Allow disabled sources when explicitly selected.")
+    collect_github.add_argument("--limit-per-source", type=int, default=None, help="Maximum events to keep per source.")
+    collect_github.add_argument("--per-event-limit", type=int, default=None, help="Override each source github_per_event_limit for every selected GitHub event type.")
+    collect_github.add_argument("--max-pages", type=int, default=None, help="Maximum GitHub API pages per selected event type.")
+    collect_github.add_argument("--github-since", help="Collect GitHub events at or after this UTC timestamp, for example 2026-01-01T00:00:00Z.")
+    collect_github.add_argument("--github-until", help="Collect GitHub events at or before this UTC timestamp, for example 2026-07-01T00:00:00Z.")
+    collect_github.add_argument("--timeout-s", type=float, default=20.0, help="HTTP timeout in seconds.")
+    collect_github.add_argument("--github-token", help="Optional GitHub API token for higher rate limits. Defaults to GITHUB_TOKEN or GH_TOKEN when set.")
+    collect_github.add_argument("--fail-fast", action="store_true", help="Abort on the first GitHub source error instead of reporting partial failures.")
+    collect_github.add_argument("--dry-run", action="store_true", help="Collect and deduplicate without writing output.")
+    collect_github.set_defaults(func=collect_github_command)
+
     collect_binance = subparsers.add_parser(
         "collect-binance-announcements",
-        help="Collect recent Binance announcement posts from the official public Telegram channel view.",
+        help="Collect Binance announcements from Telegram, manual CMS article codes, or the public CMS list.",
     )
     collect_binance.add_argument("--sources", default="config/sources.json", help="Path to source registry JSON.")
     collect_binance.add_argument("--output", default="data/raw/news_events.jsonl", help="Output events JSONL path.")
     collect_binance.add_argument("--source-id", action="append", help="Collect only this source_id. Can be repeated.")
     collect_binance.add_argument("--article-code", action="append", help="Collect this historical Binance article code through the public CMS API. Can be repeated.")
     collect_binance.add_argument("--article-url", action="append", help="Collect this historical Binance support announcement URL. Can be repeated.")
+    collect_binance.add_argument("--cms-list", action="store_true", help="Collect historical Binance announcements by paging the public CMS article list.")
+    collect_binance.add_argument("--page-size", type=int, default=50, help="CMS article-list page size when --cms-list is set.")
+    collect_binance.add_argument("--max-pages", type=int, default=1, help="Maximum CMS article-list pages to scan when --cms-list is set.")
+    collect_binance.add_argument("--timeout-s", type=float, default=20.0, help="HTTP timeout in seconds for Binance CMS requests.")
+    collect_binance.add_argument("--request-delay-s", type=float, default=0.0, help="Delay between CMS article detail requests and retry attempts.")
+    collect_binance.add_argument("--detail-retries", type=int, default=0, help="Retry count for transient CMS article detail errors such as HTTP 429.")
+    collect_binance.add_argument(
+        "--max-detail-candidates",
+        type=int,
+        default=None,
+        help="Maximum CMS article codes to attempt detail fetches for after list/title filtering.",
+    )
+    collect_binance.add_argument(
+        "--exclude-article-code",
+        action="append",
+        help="With --cms-list, skip this CMS article code before applying --max-detail-candidates. Can be repeated.",
+    )
+    collect_binance.add_argument(
+        "--exclude-article-code-file",
+        action="append",
+        help="With --cms-list, skip article codes listed in this text/JSONL file. Can be repeated.",
+    )
+    collect_binance.add_argument(
+        "--skip-existing-output-codes",
+        action="store_true",
+        help="With --cms-list, skip Binance article codes already present in the output JSONL before collecting the next lot.",
+    )
+    collect_binance.add_argument("--title-event-type", action="append", help="With --cms-list, fetch article details only when the CMS list title matches this event type.")
+    collect_binance.add_argument("--skip-list-errors", action="store_true", help="With --cms-list, report failed list pages instead of aborting the whole collection.")
+    collect_binance.add_argument("--skip-detail-errors", action="store_true", help="With --cms-list, keep successfully fetched details and report failed article details instead of aborting.")
     collect_binance.add_argument("--include-disabled", action="store_true", help="Allow disabled sources when explicitly selected.")
     collect_binance.add_argument("--limit-per-source", type=int, default=None, help="Maximum events to keep per source.")
     collect_binance.add_argument("--dry-run", action="store_true", help="Collect and deduplicate without writing output.")
@@ -473,6 +879,270 @@ def build_parser() -> argparse.ArgumentParser:
     labels.add_argument("--data-manifest-path", help="Optional market-data manifest path stored in each label.")
     labels.add_argument("--append", action="store_true", help="Append to the output instead of replacing it.")
     labels.set_defaults(func=build_labels_command)
+
+    klines = subparsers.add_parser(
+        "collect-binance-klines",
+        help="Download public Binance OHLCV klines into the CSV format used by research labels.",
+    )
+    klines.add_argument("--symbol", required=True, help="Binance trading symbol, for example SOLUSDT.")
+    klines.add_argument("--start", required=True, help="UTC start timestamp, for example 2026-01-01T00:00:00Z.")
+    klines.add_argument("--end", required=True, help="UTC end timestamp, for example 2026-01-02T00:00:00Z.")
+    klines.add_argument("--output", required=True, help="Output candles CSV path.")
+    klines.add_argument("--interval", default="1m", help="Binance kline interval. Defaults to 1m.")
+    klines.add_argument("--market", choices=["spot", "usdm_futures"], default="spot")
+    klines.add_argument("--limit", type=int, default=1000, help="Per-request kline limit.")
+    klines.add_argument("--timeout-s", type=float, default=20.0, help="HTTP timeout in seconds.")
+    klines.set_defaults(func=collect_binance_klines_command)
+
+    discovery = subparsers.add_parser(
+        "build-news-sensitivity",
+        help="Rank assets by measured post-event price/volume reaction before selecting btengine candidates.",
+    )
+    discovery.add_argument("--input", default="data/raw/news_events.jsonl", help="Input events JSONL path.")
+    discovery.add_argument(
+        "--event-output",
+        default="data/processed/discovery/news_sensitivity_events.csv",
+        help="Output event-level discovery rows CSV path.",
+    )
+    discovery.add_argument(
+        "--score-output",
+        default="data/processed/discovery/news_sensitivity_scores.csv",
+        help="Output ranked discovery score CSV path.",
+    )
+    discovery.add_argument(
+        "--report-output",
+        default="data/processed/discovery/news_sensitivity_report.md",
+        help="Output Markdown discovery report path.",
+    )
+    discovery.add_argument(
+        "--candle",
+        action="append",
+        help="Explicit candle mapping in SYMBOL=path form. Can be repeated.",
+    )
+    discovery.add_argument(
+        "--candles-dir",
+        default="data/market/binance",
+        help="Directory searched for SYMBOL_INTERVAL.csv candle files.",
+    )
+    discovery.add_argument("--candle-interval", default="1m", help="Interval suffix used for candle file lookup.")
+    discovery.add_argument("--horizon-s", action="append", type=int, help="Reaction horizon in seconds. Can be repeated.")
+    discovery.add_argument("--exchange", default="binance_spot", help="Exchange identifier stored in output rows.")
+    discovery.add_argument("--default-quote-asset", default="USDT", help="Quote asset used when deriving symbols.")
+    discovery.add_argument("--symbol", action="append", help="Only score this Binance symbol. Can be repeated.")
+    discovery.add_argument("--include-baselines", action="store_true", help="Include synthetic baseline events.")
+    discovery.add_argument("--benchmark-symbol", help="Optional benchmark symbol, for example BTCUSDT.")
+    discovery.add_argument("--benchmark-candles", help="Optional benchmark candles CSV/JSONL path.")
+    discovery.add_argument("--min-events", type=int, default=3, help="Minimum events before a score is marked sample-ok.")
+    discovery.add_argument("--max-events", type=int, default=None, help="Maximum input events to scan.")
+    discovery.set_defaults(func=build_news_sensitivity_command)
+
+    publication_cohort = subparsers.add_parser(
+        "build-publication-cohort-sensitivity",
+        help="Measure reactions from published_at using explicitly mapped, pre-existing markets only.",
+    )
+    publication_cohort.add_argument("--input", default="data/raw/news_events.jsonl", help="Input events JSONL path.")
+    publication_cohort.add_argument(
+        "--output",
+        default="data/processed/discovery/publication_cohort_sensitivity_events.csv",
+        help="Output publication-anchored cohort rows CSV path.",
+    )
+    publication_cohort.add_argument(
+        "--target-market",
+        action="append",
+        required=True,
+        help="Explicit EVENT_SYMBOL=TARGET_MARKET mapping. Can be repeated.",
+    )
+    publication_cohort.add_argument(
+        "--candle",
+        action="append",
+        help="Explicit TARGET_MARKET=path candle mapping. Can be repeated.",
+    )
+    publication_cohort.add_argument(
+        "--candles-dir",
+        default="data/market/binance",
+        help="Directory searched for TARGET_MARKET_INTERVAL.csv candle files.",
+    )
+    publication_cohort.add_argument("--candle-interval", default="1m", help="Interval suffix used for candle file lookup.")
+    publication_cohort.add_argument("--horizon-s", action="append", type=int, help="Reaction horizon in seconds. Can be repeated.")
+    publication_cohort.add_argument("--exchange", default="binance_spot", help="Exchange identifier stored in output rows.")
+    publication_cohort.add_argument("--default-quote-asset", default="USDT", help="Quote asset used when deriving event symbols.")
+    publication_cohort.add_argument("--event-symbol", action="append", help="Only process this announced event symbol. Can be repeated.")
+    publication_cohort.add_argument("--include-baselines", action="store_true", help="Include synthetic baseline events.")
+    publication_cohort.add_argument("--benchmark-symbol", help="Optional benchmark symbol, for example BTCUSDT.")
+    publication_cohort.add_argument("--benchmark-candles", help="Optional benchmark candles CSV/JSONL path.")
+    publication_cohort.add_argument("--max-events", type=int, default=None, help="Maximum input events to scan.")
+    publication_cohort.set_defaults(func=build_publication_cohort_sensitivity_command)
+
+    publication_aggregation = subparsers.add_parser(
+        "build-publication-cohort-aggregation",
+        help="Validate a frozen cohort contract and aggregate matched-control percentiles by horizon.",
+    )
+    publication_aggregation.add_argument(
+        "--contract",
+        default="config/publication_cohort_aggregation_contract.json",
+        help="Frozen aggregation contract JSON path.",
+    )
+    publication_aggregation.add_argument(
+        "--base-dir",
+        default=".",
+        help="Base directory used to resolve relative input paths from the contract.",
+    )
+    publication_aggregation.add_argument(
+        "--output-dir",
+        required=True,
+        help="Directory for aggregation.csv, aggregation.json, aggregation.md, and audit.json.",
+    )
+    publication_aggregation.set_defaults(func=build_publication_cohort_aggregation_command)
+
+    coverage = subparsers.add_parser(
+        "audit-event-candle-coverage",
+        help="Audit which event symbols have local candle coverage before sensitivity ranking.",
+    )
+    coverage.add_argument("--input", default="data/raw/news_events.jsonl", help="Input events JSONL path.")
+    coverage.add_argument(
+        "--output",
+        default="data/processed/discovery/event_candle_coverage.csv",
+        help="Output event-symbol candle coverage CSV path.",
+    )
+    coverage.add_argument(
+        "--report-output",
+        default="data/processed/discovery/event_candle_coverage.md",
+        help="Output Markdown coverage report path.",
+    )
+    coverage.add_argument(
+        "--candle",
+        action="append",
+        help="Explicit candle mapping in SYMBOL=path form. Can be repeated.",
+    )
+    coverage.add_argument(
+        "--candles-dir",
+        default="data/market/binance",
+        help="Directory searched for SYMBOL_INTERVAL.csv candle files.",
+    )
+    coverage.add_argument("--candle-interval", default="1m", help="Interval suffix used for candle file lookup.")
+    coverage.add_argument("--horizon-s", action="append", type=int, help="Required reaction horizon in seconds. Can be repeated.")
+    coverage.add_argument("--exchange", default="binance_spot", help="Exchange identifier used for coverage labels.")
+    coverage.add_argument("--default-quote-asset", default="USDT", help="Quote asset used when deriving symbols.")
+    coverage.add_argument("--symbol", action="append", help="Only audit this Binance symbol. Can be repeated.")
+    coverage.add_argument("--include-baselines", action="store_true", help="Include synthetic baseline events.")
+    coverage.add_argument("--max-events", type=int, default=None, help="Maximum input events to scan.")
+    coverage.set_defaults(func=audit_event_candle_coverage_command)
+
+    discovery_baseline = subparsers.add_parser(
+        "compare-news-sensitivity-baseline",
+        help="Compare news-sensitivity event rows against synthetic non-event control rows.",
+    )
+    discovery_baseline.add_argument("--event-rows", required=True, help="Event-level news sensitivity CSV path.")
+    discovery_baseline.add_argument("--baseline-rows", required=True, help="Baseline/control news sensitivity CSV path.")
+    discovery_baseline.add_argument("--output", required=True, help="Output comparison CSV path.")
+    discovery_baseline.add_argument("--report-output", required=True, help="Output Markdown comparison report path.")
+    discovery_baseline.add_argument("--symbol", action="append", help="Only compare this Binance symbol. Can be repeated.")
+    discovery_baseline.add_argument(
+        "--event-type",
+        action="append",
+        help="Only compare this event type, for example github_commit. Can be repeated.",
+    )
+    discovery_baseline.add_argument(
+        "--horizon-s",
+        action="append",
+        type=int,
+        help="Only compare this reaction horizon in seconds. Can be repeated.",
+    )
+    discovery_baseline.add_argument("--min-events", type=int, default=10, help="Minimum event sample for ok status.")
+    discovery_baseline.add_argument(
+        "--min-baselines",
+        type=int,
+        default=30,
+        help="Minimum control sample for ok status.",
+    )
+    discovery_baseline.set_defaults(func=compare_news_sensitivity_baseline_command)
+
+    github_impact = subparsers.add_parser(
+        "filter-github-impact",
+        help="Score GitHub events by deterministic text/technical-impact rules for discovery triage.",
+    )
+    github_impact.add_argument("--input", required=True, help="Input canonical GitHub events JSONL path.")
+    github_impact.add_argument("--score-output", required=True, help="Output impact-score CSV path.")
+    github_impact.add_argument("--events-output", required=True, help="Output filtered events JSONL path.")
+    github_impact.add_argument("--report-output", required=True, help="Output Markdown impact report path.")
+    github_impact.add_argument(
+        "--min-impact-score",
+        type=int,
+        default=3,
+        help="Minimum deterministic impact score required to keep an event for research.",
+    )
+    github_impact.add_argument("--asset", action="append", help="Only score this asset, for example SOL.")
+    github_impact.add_argument("--symbol", action="append", help="Only score this symbol, for example SOLUSDT.")
+    github_impact.add_argument(
+        "--event-type",
+        action="append",
+        help="Only score this GitHub event type, for example github_commit or github_release.",
+    )
+    github_impact.set_defaults(func=filter_github_impact_command)
+
+    binance_filter = subparsers.add_parser(
+        "filter-binance-announcements",
+        help="Filter Binance CMS announcements to crypto listing/futures candidates with usable symbols.",
+    )
+    binance_filter.add_argument("--input", required=True, help="Input canonical Binance events JSONL path.")
+    binance_filter.add_argument("--events-output", required=True, help="Output filtered Binance events JSONL path.")
+    binance_filter.add_argument("--audit-output", required=True, help="Output deterministic filter audit CSV path.")
+    binance_filter.add_argument("--report-output", required=True, help="Output Markdown filter report path.")
+    binance_filter.add_argument(
+        "--event-type",
+        action="append",
+        help="Only score this Binance event type, for example binance_listing or binance_futures_listing.",
+    )
+    binance_filter.add_argument(
+        "--quote-asset",
+        action="append",
+        help="Quote asset allowed for derived symbols. Defaults to USDT and USDC. Can be repeated.",
+    )
+    binance_filter.add_argument(
+        "--reject-retrospective-event-time",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Reject events whose operational event_time is materially earlier than published_at.",
+    )
+    binance_filter.set_defaults(func=filter_binance_announcements_command)
+
+    schedule_filter = subparsers.add_parser(
+        "filter-schedule-events",
+        help="Filter schedule/governance/security events to actionable timestamps with usable symbols.",
+    )
+    schedule_filter.add_argument("--input", required=True, help="Input canonical schedule events JSONL path.")
+    schedule_filter.add_argument("--events-output", required=True, help="Output filtered schedule events JSONL path.")
+    schedule_filter.add_argument("--audit-output", required=True, help="Output deterministic filter audit CSV path.")
+    schedule_filter.add_argument("--report-output", required=True, help="Output Markdown filter report path.")
+    schedule_filter.add_argument(
+        "--source-type",
+        action="append",
+        help="Only include this source_type. Defaults to project_calendar, governance and security_advisory.",
+    )
+    schedule_filter.add_argument(
+        "--allowed-time-precision",
+        action="append",
+        help="Allowed event_time_precision. Defaults to minute, hour and day. Can be repeated.",
+    )
+    schedule_filter.add_argument(
+        "--quote-asset",
+        action="append",
+        help="Quote asset allowed for derived symbols. Defaults to USDT. Can be repeated.",
+    )
+    schedule_filter.set_defaults(func=filter_schedule_events_command)
+
+    filter_events = subparsers.add_parser(
+        "filter-events",
+        help="Write a filtered canonical event JSONL subset for repeatable research slices.",
+    )
+    filter_events.add_argument("--input", default="data/raw/news_events.jsonl", help="Input canonical events JSONL path.")
+    filter_events.add_argument("--output", required=True, help="Output filtered events JSONL path.")
+    filter_events.add_argument("--source-id", action="append", help="Keep only this source_id. Can be repeated.")
+    filter_events.add_argument("--asset", action="append", help="Keep only events containing this asset. Can be repeated.")
+    filter_events.add_argument("--symbol", action="append", help="Keep only events with this metadata symbol. Can be repeated.")
+    filter_events.add_argument("--event-type", action="append", help="Keep only this source or metadata event type. Can be repeated.")
+    filter_events.add_argument("--limit", type=int, default=None, help="Maximum matching events to write.")
+    filter_events.set_defaults(func=filter_events_command)
 
     dataset = subparsers.add_parser(
         "build-dataset",

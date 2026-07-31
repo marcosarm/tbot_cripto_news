@@ -149,6 +149,31 @@ def test_build_entry_exit_plans_filters_symbol_inside_multi_asset_event(tmp_path
     assert plans[0].symbol == "XRPUSDC"
 
 
+def test_build_entry_exit_plans_uses_event_metadata_symbol_before_quote_default(tmp_path) -> None:
+    event = NewsEvent.create(
+        observed_at=datetime(2026, 6, 24, 12, 0, tzinfo=timezone.utc),
+        source_type=SourceType.UNKNOWN,
+        source_name="Synthetic Baseline",
+        raw_text="Synthetic baseline control time for XRPUSDC.",
+        assets=["XRP"],
+        raw_payload={"symbol": "XRPUSDC"},
+        published_at=datetime(2025, 7, 15, 0, 0, tzinfo=timezone.utc),
+        event_time=datetime(2025, 7, 15, 0, 0, tzinfo=timezone.utc),
+        direction_hint=DirectionHint.NEUTRAL,
+        metadata={"source_id": "baseline_xrpusdc", "symbol": "XRPUSDC"},
+    )
+
+    plans = build_entry_exit_plans_from_events(
+        [event],
+        output_dir=tmp_path,
+        symbols={"XRPUSDC"},
+    )
+
+    assert len(plans) == 1
+    assert plans[0].asset == "XRP"
+    assert plans[0].symbol == "XRPUSDC"
+
+
 def test_build_btengine_backtests_command_plan_only(tmp_path) -> None:
     events_path = tmp_path / "events.jsonl"
     output_dir = tmp_path / "runs"

@@ -6,6 +6,11 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
+from .binance_announcements import (
+    binance_announcement_metadata,
+    binance_announcement_tags,
+    classify_binance_announcement,
+)
 from .events import NewsEvent, utc_now
 from .feeds import strip_html
 from .sources import SourceConfig
@@ -67,6 +72,11 @@ def parse_telegram_channel_events(
             metadata["support_url"] = support_url
         if event_time_precision:
             metadata["event_time_precision"] = event_time_precision
+        tags = source.tags
+        if source.source_id == "binance_announcements":
+            event_kind = classify_binance_announcement(raw_text)
+            metadata.update(binance_announcement_metadata(event_kind))
+            tags = binance_announcement_tags(event_kind, source.tags)
         events.append(
             NewsEvent.create(
                 observed_at=parsed_observed_at,
@@ -80,7 +90,7 @@ def parse_telegram_channel_events(
                 assets=assets,
                 raw_payload=raw_payload,
                 direction_hint=infer_direction_hint(raw_text),
-                tags=source.tags,
+                tags=tags,
                 metadata=metadata,
             )
         )

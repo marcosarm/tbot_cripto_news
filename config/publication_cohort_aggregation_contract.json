@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "contract_id": "binance_publication_cohort_bio_wlfi_zec_v1",
+  "defined_at": "2026-07-15",
+  "analysis_class": "exploratory_predefined_after_individual_results_seen",
+  "confirmatory_preregistration": false,
+  "research_boundary": {
+    "mode": "research_only",
+    "research_only": true,
+    "real_trading": false,
+    "paper_trading": false,
+    "promotion_claim": false,
+    "btengine_allowed": false
+  },
+  "cohort": {
+    "frozen": true,
+    "event_count": 3,
+    "reaction_anchor": "published_at",
+    "benchmark_symbol": "BTCUSDT",
+    "exchange": "binance_usdm_futures",
+    "events": [
+      {
+        "asset": "BIO",
+        "event_id": "6c4dbba3d1edeeb787290aa09b775b14d1c95b9c1f2bcc29194e41242cf47b19",
+        "event_symbol": "BIOUSDC",
+        "target_market": "BIOUSDT",
+        "published_at": "2025-08-25T06:00:05.357000+00:00",
+        "control_count": 30
+      },
+      {
+        "asset": "WLFI",
+        "event_id": "f6aa2d132e9a5db0ab9fb16e605cfa3b8c37a56e8bfec0638ed0f4a49b3c9410",
+        "event_symbol": "WLFIUSDC",
+        "target_market": "WLFIUSDT",
+        "published_at": "2025-09-08T07:30:25.660000+00:00",
+        "control_count": 30
+      },
+      {
+        "asset": "ZEC",
+        "event_id": "99582d8b8784f6e74b11df7a3acf28f06ebdfeb422acb3527766747634852d5d",
+        "event_symbol": "ZECUSDC",
+        "target_market": "ZECUSDT",
+        "published_at": "2025-11-19T07:30:07.227000+00:00",
+        "control_count": 30
+      }
+    ]
+  },
+  "analysis": {
+    "unit_of_vote": "unique_event_id",
+    "votes_per_event_per_horizon": 1,
+    "event_weighting": "equal",
+    "horizons_seconds": [300, 900, 3600, 14400, 86400],
+    "pool_horizons": false,
+    "primary_motion_metric": "event_percentile_vs_controls",
+    "primary_motion_source": "max_abs_excursion_bps",
+    "control_reference": "same_asset_same_horizon",
+    "allowed_motion_summaries": [
+      "event_count",
+      "event_percentiles",
+      "median_event_percentile",
+      "minimum_event_percentile",
+      "maximum_event_percentile",
+      "count_and_rate_at_or_above_p90",
+      "count_and_rate_equal_to_1"
+    ],
+    "forbidden_cross_asset_summaries": [
+      "mean_excursion_bps",
+      "sum_of_returns",
+      "equal_weight_portfolio_return",
+      "composite_score",
+      "cross_horizon_pooling",
+      "post_hoc_best_horizon"
+    ],
+    "direction_metric": "excess_return_bps",
+    "direction_rules": {
+      "long": "excess_return_bps > 0",
+      "short": "excess_return_bps < 0",
+      "neutral": "excess_return_bps = 0",
+      "mixed": "tie_or_no_majority"
+    },
+    "direction_weighted_by_magnitude": false,
+    "missing_data_policy": "no_imputation_report_incomplete_cohort",
+    "minimum_events_for_formal_reassessment": 10,
+    "minimum_controls_per_event_horizon": 30
+  },
+  "forced_output_status": {
+    "sample_status": "thin_event_sample",
+    "baseline_verdict": "needs_more_data",
+    "research_only": true,
+    "real_trading": false,
+    "paper_trading": false,
+    "promotion_claim": false
+  },
+  "inputs": [
+    {
+      "role": "event_measurements",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_expansion_20260715/publication_cohort_sensitivity.csv",
+      "sha256": "AE1483A33CDA762D9D263F25E8EBE5178204923C1DAC75353FABDCE85DD4D80C",
+      "rows": 15
+    },
+    {
+      "role": "wlfi_comparison",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_controls_20260715/comparison.csv",
+      "sha256": "01FF7E96302AC55F3F35CEDBA84E5EF1BB86CD323C53A56346AF53FE7167FF46",
+      "rows": 5
+    },
+    {
+      "role": "wlfi_control_audit",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_controls_20260715/audit.json",
+      "sha256": "DC886C2B70B89BCCC60F0A1CE58B929ED5032483B20E4E397658C704E0360E22"
+    },
+    {
+      "role": "bio_comparison",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_controls_bio_zec_20260715/bio/comparison.csv",
+      "sha256": "F1D24DAE87DA025D170BFA7C5406945E357289D55C791D6A419AF50E577FCBE5",
+      "rows": 5
+    },
+    {
+      "role": "zec_comparison",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_controls_bio_zec_20260715/zec/comparison.csv",
+      "sha256": "6D53B3941FDAB81C1780817C97F54D61C08BA78EAB1A386BDB37E5F2759BDF8F",
+      "rows": 5
+    },
+    {
+      "role": "bio_zec_control_audit",
+      "path": "runs/binance_announcements_cms_backfill_20260709/publication_cohort_controls_bio_zec_20260715/audit.json",
+      "sha256": "426314129BA515D20CE40E9C1D85CC9FF36D6F7AA5D280FAE0FD3F052CBA6CA1"
+    }
+  ],
+  "required_outputs": ["csv", "json", "markdown", "audit_json"],
+  "reproduction_requirement": "byte_identical",
+  "limitations": [
+    "Individual event and control results were known before this contract was written.",
+    "Matched controls do not guarantee absence of external asset, market, macroeconomic, or exchange news.",
+    "The three events are not a random sample of the crypto universe.",
+    "Three events are insufficient for inference, promotion, or an executable long or short signal."
+  ]
+}

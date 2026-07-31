@@ -29,6 +29,23 @@ def asset_to_binance_usdt_symbol(asset: str) -> str:
     return asset_to_binance_symbol(asset, quote_asset="USDT")
 
 
+def _symbol_from_event_metadata(event: NewsEvent, asset: str) -> str | None:
+    asset_upper = asset.strip().upper()
+    candidates: list[Any] = []
+    metadata_symbol = event.metadata.get("symbol")
+    if metadata_symbol:
+        candidates.append(metadata_symbol)
+    metadata_symbols = event.metadata.get("symbols")
+    if isinstance(metadata_symbols, list):
+        candidates.extend(metadata_symbols)
+
+    for candidate in candidates:
+        symbol = str(candidate).strip().upper()
+        if symbol.startswith(asset_upper) and symbol.endswith(("USDT", "USDC")):
+            return symbol
+    return None
+
+
 def direction_from_event(event: NewsEvent, *, default: str = "long") -> str:
     if event.direction_hint == DirectionHint.BEARISH:
         return "short"
@@ -123,7 +140,11 @@ def build_entry_exit_plan(
         raise ValueError("entry_delay_s must be non-negative")
 
     asset = asset or event.assets[0]
-    symbol = (asset_symbol_map or {}).get(asset, asset_to_binance_symbol(asset, quote_asset=quote_asset))
+    symbol = (
+        (asset_symbol_map or {}).get(asset)
+        or _symbol_from_event_metadata(event, asset)
+        or asset_to_binance_symbol(asset, quote_asset=quote_asset)
+    )
     event_time = event.event_time.astimezone(timezone.utc)
     backtest_start = event_time - timedelta(seconds=pre_event_s)
     if backtest_start.date() != event_time.date():

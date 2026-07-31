@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+from pathlib import Path
 
 from tbot_cripto_news.events import DirectionHint, SourceType
+from tbot_cripto_news.schedule_filter import classify_schedule_event_quality
 from tbot_cripto_news.schedules import parse_icalendar_events, parse_static_schedule_events
-from tbot_cripto_news.sources import SourceConfig
+from tbot_cripto_news.sources import SourceConfig, load_sources
 
 
 def test_parse_static_schedule_events() -> None:
@@ -69,3 +71,62 @@ END:VCALENDAR
     assert events[0].event_time == datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)
     assert events[0].source_url == "https://example.test/abc-upgrade"
     assert events[0].metadata["calendar_uid"] == "abc-upgrade"
+
+
+def test_registered_ethereum_mainnet_upgrades_are_actionable() -> None:
+    sources = load_sources(Path("config/sources.json"))
+    source = next(source for source in sources if source.source_id == "ethereum_mainnet_upgrades_static")
+
+    events = parse_static_schedule_events(source, observed_at=datetime(2026, 7, 9, 12, 0, tzinfo=timezone.utc))
+
+    assert [event.metadata["schedule_id"] for event in events] == [
+        "ethereum_mainnet_shapella_20230412",
+        "ethereum_mainnet_dencun_20240313",
+        "ethereum_mainnet_pectra_20250507",
+    ]
+    assert [event.event_time for event in events] == [
+        datetime(2023, 4, 12, 22, 27, 35, tzinfo=timezone.utc),
+        datetime(2024, 3, 13, 13, 55, tzinfo=timezone.utc),
+        datetime(2025, 5, 7, 10, 5, 11, tzinfo=timezone.utc),
+    ]
+    for event in events:
+        row, kept_event = classify_schedule_event_quality(event, quote_assets=("USDT",))
+        assert row["filter_reason"] == "actionable_schedule_event"
+        assert row["usable_symbols"] == "ETHUSDT"
+        assert kept_event is not None
+
+
+def test_registered_bnb_smart_chain_mainnet_upgrades_are_actionable() -> None:
+    sources = load_sources(Path("config/sources.json"))
+    source = next(source for source in sources if source.source_id == "bnb_smart_chain_mainnet_upgrades_static")
+
+    events = parse_static_schedule_events(source, observed_at=datetime(2026, 7, 9, 12, 0, tzinfo=timezone.utc))
+
+    assert [event.metadata["schedule_id"] for event in events] == [
+        "bnb_smart_chain_kepler_20240123",
+        "bnb_smart_chain_feynman_20240418",
+        "bnb_smart_chain_haber_tycho_20240620",
+        "bnb_smart_chain_bohr_20240926",
+        "bnb_smart_chain_pascal_20250320",
+        "bnb_smart_chain_lorentz_20250429",
+        "bnb_smart_chain_maxwell_20250630",
+        "bnb_smart_chain_fermi_20260114",
+        "bnb_smart_chain_osaka_mendel_20260428",
+    ]
+    assert [event.event_time for event in events] == [
+        datetime(2024, 1, 23, 8, 0, tzinfo=timezone.utc),
+        datetime(2024, 4, 18, 5, 49, tzinfo=timezone.utc),
+        datetime(2024, 6, 20, 6, 5, tzinfo=timezone.utc),
+        datetime(2024, 9, 26, 2, 20, tzinfo=timezone.utc),
+        datetime(2025, 3, 20, 2, 10, tzinfo=timezone.utc),
+        datetime(2025, 4, 29, 5, 5, tzinfo=timezone.utc),
+        datetime(2025, 6, 30, 2, 30, tzinfo=timezone.utc),
+        datetime(2026, 1, 14, 2, 30, tzinfo=timezone.utc),
+        datetime(2026, 4, 28, 2, 30, tzinfo=timezone.utc),
+    ]
+    for event in events:
+        row, kept_event = classify_schedule_event_quality(event, quote_assets=("USDT",))
+        assert row["filter_reason"] == "actionable_schedule_event"
+        assert row["usable_symbols"] == "BNBUSDT"
+        assert event.metadata["event_type"] == "upgrade"
+        assert kept_event is not None

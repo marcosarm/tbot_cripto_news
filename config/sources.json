@@ -33,6 +33,280 @@
     "tags": ["official", "github", "release", "geth"]
   },
   {
+    "source_id": "bitcoin_core_github_commits",
+    "source_name": "Bitcoin Core GitHub Commits",
+    "source_type": "github_commit",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["BTC"],
+    "homepage_url": "https://github.com/bitcoin/bitcoin",
+    "tags": ["official", "github", "commit", "bitcoin-core"],
+    "metadata": {
+      "github_owner": "bitcoin",
+      "github_repo": "bitcoin",
+      "github_branch": "master",
+      "github_event_types": ["commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["BTCUSDT"]
+    }
+  },
+  {
+    "source_id": "go_ethereum_github_commits",
+    "source_name": "Go Ethereum GitHub Commits",
+    "source_type": "github_commit",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["ETH"],
+    "homepage_url": "https://github.com/ethereum/go-ethereum",
+    "tags": ["official", "github", "commit", "geth"],
+    "metadata": {
+      "github_owner": "ethereum",
+      "github_repo": "go-ethereum",
+      "github_branch": "master",
+      "github_event_types": ["commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["ETHUSDT"]
+    }
+  },
+  {
+    "source_id": "bnb_chain_bsc_github",
+    "source_name": "BNB Chain BSC GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["BNB"],
+    "homepage_url": "https://github.com/bnb-chain/bsc",
+    "tags": ["official", "github", "release", "commit", "bnb-chain"],
+    "metadata": {
+      "github_owner": "bnb-chain",
+      "github_repo": "bsc",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["BNBUSDT"]
+    }
+  },
+  {
+    "source_id": "chainlink_github",
+    "source_name": "Chainlink GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["LINK"],
+    "homepage_url": "https://github.com/smartcontractkit/chainlink",
+    "tags": ["official", "github", "release", "commit", "oracle"],
+    "metadata": {
+      "github_owner": "smartcontractkit",
+      "github_repo": "chainlink",
+      "github_branch": "develop",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["LINKUSDT"]
+    }
+  },
+  {
+    "source_id": "avalanchego_github",
+    "source_name": "AvalancheGo GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["AVAX"],
+    "homepage_url": "https://github.com/ava-labs/avalanchego",
+    "tags": ["official", "github", "release", "commit", "avalanche"],
+    "metadata": {
+      "github_owner": "ava-labs",
+      "github_repo": "avalanchego",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["AVAXUSDT"]
+    }
+  },
+  {
+    "source_id": "sui_github",
+    "source_name": "Sui GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["SUI"],
+    "homepage_url": "https://github.com/MystenLabs/sui",
+    "tags": ["official", "github", "release", "commit", "sui"],
+    "metadata": {
+      "github_owner": "MystenLabs",
+      "github_repo": "sui",
+      "github_branch": "main",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["SUIUSDT"]
+    }
+  },
+  {
+    "source_id": "aptos_core_github",
+    "source_name": "Aptos Core GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["APT"],
+    "homepage_url": "https://github.com/aptos-labs/aptos-core",
+    "tags": ["official", "github", "release", "commit", "aptos"],
+    "metadata": {
+      "github_owner": "aptos-labs",
+      "github_repo": "aptos-core",
+      "github_branch": "main",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["APTUSDT"]
+    }
+  },
+  {
+    "source_id": "optimism_github",
+    "source_name": "Optimism GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["OP"],
+    "homepage_url": "https://github.com/ethereum-optimism/optimism",
+    "tags": ["official", "github", "release", "commit", "l2"],
+    "metadata": {
+      "github_owner": "ethereum-optimism",
+      "github_repo": "optimism",
+      "github_branch": "develop",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["OPUSDT"]
+    }
+  },
+  {
+    "source_id": "arbitrum_nitro_github",
+    "source_name": "Arbitrum Nitro GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["ARB"],
+    "homepage_url": "https://github.com/OffchainLabs/nitro",
+    "tags": ["official", "github", "release", "commit", "l2"],
+    "metadata": {
+      "github_owner": "OffchainLabs",
+      "github_repo": "nitro",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["ARBUSDT"]
+    }
+  },
+  {
+    "source_id": "xrpl_rippled_github",
+    "source_name": "XRPL rippled GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["XRP"],
+    "homepage_url": "https://github.com/XRPLF/rippled",
+    "tags": ["official", "github", "release", "commit", "xrpl"],
+    "metadata": {
+      "github_owner": "XRPLF",
+      "github_repo": "rippled",
+      "github_branch": "develop",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["XRPUSDT", "XRPUSDC"]
+    }
+  },
+  {
+    "source_id": "solana_agave_github",
+    "source_name": "Solana Agave GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["SOL"],
+    "homepage_url": "https://github.com/anza-xyz/agave",
+    "tags": ["official", "github", "release", "commit", "solana"],
+    "metadata": {
+      "github_owner": "anza-xyz",
+      "github_repo": "agave",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["SOLUSDT"],
+      "source_note": "Agave validator client repository used for Solana core release and commit research."
+    }
+  },
+  {
+    "source_id": "solana_simd_github",
+    "source_name": "Solana Improvement Documents GitHub",
+    "source_type": "github_commit",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["SOL"],
+    "homepage_url": "https://github.com/solana-foundation/solana-improvement-documents",
+    "tags": ["official", "github", "commit", "governance", "simd", "solana"],
+    "metadata": {
+      "github_owner": "solana-foundation",
+      "github_repo": "solana-improvement-documents",
+      "github_branch": "main",
+      "github_event_types": ["commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["SOLUSDT"],
+      "source_note": "Solana Foundation improvement-document repository. Treat commits as governance/proposal context, not protocol activation timestamps."
+    }
+  },
+  {
+    "source_id": "firedancer_github",
+    "source_name": "Firedancer GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["SOL"],
+    "homepage_url": "https://github.com/firedancer-io/firedancer",
+    "tags": ["github", "release", "commit", "firedancer", "validator", "solana"],
+    "metadata": {
+      "github_owner": "firedancer-io",
+      "github_repo": "firedancer",
+      "github_branch": "main",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["SOLUSDT"],
+      "source_note": "Independent Solana validator client implementation. Useful for ecosystem technical-impact research, but not a Solana Foundation official source."
+    }
+  },
+  {
+    "source_id": "jito_solana_github",
+    "source_name": "Jito Solana GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["SOL"],
+    "homepage_url": "https://github.com/jito-foundation/jito-solana",
+    "tags": ["github", "release", "commit", "jito", "validator", "solana"],
+    "metadata": {
+      "github_owner": "jito-foundation",
+      "github_repo": "jito-solana",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["SOLUSDT"],
+      "source_note": "Jito Solana validator-client repository. Useful for Solana ecosystem impact research, but not a Solana Foundation official source."
+    }
+  },
+  {
+    "source_id": "injective_chain_releases_github",
+    "source_name": "Injective Chain Releases GitHub",
+    "source_type": "github_release",
+    "collector": "github_api",
+    "enabled": true,
+    "assets": ["INJ"],
+    "homepage_url": "https://github.com/InjectiveLabs/injective-chain-releases",
+    "tags": ["official", "github", "release", "commit", "injective"],
+    "metadata": {
+      "github_owner": "InjectiveLabs",
+      "github_repo": "injective-chain-releases",
+      "github_branch": "master",
+      "github_event_types": ["release", "commit"],
+      "github_per_event_limit": 10,
+      "symbols": ["INJUSDT"]
+    }
+  },
+  {
     "source_id": "binance_announcements",
     "source_name": "Binance Announcements",
     "source_type": "exchange_announcement",
@@ -58,6 +332,51 @@
     "tags": ["exchange", "binance", "api", "changelog"],
     "metadata": {
       "reason_disabled": "Registered for a future HTML changelog collector."
+    }
+  },
+  {
+    "source_id": "ethereum_mainnet_upgrades_static",
+    "source_name": "Ethereum Mainnet Upgrade Announcements",
+    "source_type": "project_calendar",
+    "collector": "static_schedule",
+    "enabled": true,
+    "assets": ["ETH"],
+    "homepage_url": "https://blog.ethereum.org/category/protocol",
+    "tags": ["official", "ethereum", "upgrade", "mainnet", "protocol"],
+    "metadata": {
+      "source_note": "Ethereum Foundation protocol announcements with explicit mainnet activation timestamps. Kept as research-only schedule events, not trading signals.",
+      "schedule_items": [
+        {
+          "schedule_id": "ethereum_mainnet_shapella_20230412",
+          "title": "Ethereum Shapella mainnet activation",
+          "description": "Ethereum Foundation mainnet announcement scheduled Shapella activation at epoch 194048 on Apr. 12, 2023 at 22:27:35 UTC.",
+          "event_time": "2023-04-12T22:27:35+00:00",
+          "time_precision": "minute",
+          "assets": ["ETH"],
+          "source_url": "https://blog.ethereum.org/2023/03/28/shapella-mainnet-announcement",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "ethereum_mainnet_dencun_20240313",
+          "title": "Ethereum Dencun mainnet activation",
+          "description": "Ethereum Foundation mainnet announcement scheduled Dencun activation at epoch 269568 on Mar. 13, 2024 at 13:55 UTC.",
+          "event_time": "2024-03-13T13:55:00+00:00",
+          "time_precision": "minute",
+          "assets": ["ETH"],
+          "source_url": "https://blog.ethereum.org/2024/02/27/dencun-mainnet-announcement",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "ethereum_mainnet_pectra_20250507",
+          "title": "Ethereum Pectra mainnet activation",
+          "description": "Ethereum Foundation mainnet announcement scheduled Pectra activation at epoch 364032 on May 7, 2025 at 10:05:11 UTC.",
+          "event_time": "2025-05-07T10:05:11+00:00",
+          "time_precision": "minute",
+          "assets": ["ETH"],
+          "source_url": "https://blog.ethereum.org/2025/04/23/pectra-mainnet",
+          "status": "activated"
+        }
+      ]
     }
   },
   {
@@ -89,6 +408,120 @@
           "source_url": "https://ethereum.org/en/roadmap/",
           "status": "roadmap",
           "time_precision": "unknown"
+        }
+      ]
+    }
+  },
+  {
+    "source_id": "bnb_smart_chain_mainnet_upgrades_static",
+    "source_name": "BNB Smart Chain Mainnet Upgrade Releases",
+    "source_type": "project_calendar",
+    "collector": "static_schedule",
+    "enabled": true,
+    "assets": ["BNB"],
+    "homepage_url": "https://github.com/bnb-chain/bsc/releases",
+    "tags": ["official", "bnb", "bsc", "upgrade", "mainnet", "protocol"],
+    "metadata": {
+      "source_note": "BNB Chain bsc GitHub releases with explicit BSC mainnet hard fork timestamps. Kept as research-only schedule events, not trading signals.",
+      "schedule_items": [
+        {
+          "schedule_id": "bnb_smart_chain_kepler_20240123",
+          "title": "BNB Smart Chain Kepler mainnet activation",
+          "description": "BNB Chain bsc v1.3.5 release scheduled the Kepler/Shanghai hard fork on BSC mainnet for Jan. 23, 2024 at 08:00 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2024-01-23T08:00:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.3.5",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_feynman_20240418",
+          "title": "BNB Smart Chain Feynman mainnet activation",
+          "description": "BNB Chain bsc v1.3.13 release forecasted the Feynman upgrade on BSC mainnet for Apr. 18, 2024 at 05:49 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2024-04-18T05:49:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.3.13",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_haber_tycho_20240620",
+          "title": "BNB Smart Chain Haber/Tycho mainnet activation",
+          "description": "BNB Chain bsc v1.4.8 release scheduled Haber and Tycho hard forks on BSC mainnet for Jun. 20, 2024 at 06:05 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2024-06-20T06:05:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.4.8",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_bohr_20240926",
+          "title": "BNB Smart Chain Bohr mainnet activation",
+          "description": "BNB Chain bsc v1.4.14 release scheduled the Bohr hard fork on BSC mainnet for Sep. 26, 2024 at 02:20 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2024-09-26T02:20:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.4.14",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_pascal_20250320",
+          "title": "BNB Smart Chain Pascal mainnet activation",
+          "description": "BNB Chain bsc v1.5.7 release scheduled the Pascal hard fork on BSC mainnet for Mar. 20, 2025 at 02:10 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2025-03-20T02:10:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.5.7",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_lorentz_20250429",
+          "title": "BNB Smart Chain Lorentz mainnet activation",
+          "description": "BNB Chain bsc v1.5.10 release scheduled the Lorentz hard fork on BSC mainnet for Apr. 29, 2025 at 05:05 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2025-04-29T05:05:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.5.10",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_maxwell_20250630",
+          "title": "BNB Smart Chain Maxwell mainnet activation",
+          "description": "BNB Chain bsc v1.5.16 release scheduled the Maxwell hard fork on BSC mainnet for Jun. 30, 2025 at 02:30 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2025-06-30T02:30:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.5.16",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_fermi_20260114",
+          "title": "BNB Smart Chain Fermi mainnet activation",
+          "description": "BNB Chain bsc v1.6.4 release scheduled the Fermi hard fork on BSC mainnet for Jan. 14, 2026 at 02:30 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2026-01-14T02:30:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.6.4",
+          "status": "activated"
+        },
+        {
+          "schedule_id": "bnb_smart_chain_osaka_mendel_20260428",
+          "title": "BNB Smart Chain Osaka/Mendel mainnet activation",
+          "description": "BNB Chain bsc v1.7.2 release scheduled the Osaka/Mendel hard fork on BSC mainnet for Apr. 28, 2026 at 02:30 UTC.",
+          "event_type": "upgrade",
+          "event_time": "2026-04-28T02:30:00+00:00",
+          "time_precision": "minute",
+          "assets": ["BNB"],
+          "source_url": "https://github.com/bnb-chain/bsc/releases/tag/v1.7.2",
+          "status": "activated"
         }
       ]
     }
