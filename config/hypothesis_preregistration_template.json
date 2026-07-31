@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "contract_id": "template_replace_before_use",
+  "status": "template_not_executable",
+  "defined_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "analysis_class": "pre_registered_research_hypothesis",
+  "research_boundary": {
+    "mode": "research_only",
+    "research_only": true,
+    "real_trading": false,
+    "paper_trading": false,
+    "promotion_claim": false
+  },
+  "economic_question": {
+    "event_family": "replace_before_use",
+    "causal_rationale": "replace_before_use",
+    "primary_horizon_seconds": 3600,
+    "secondary_horizons_seconds": [],
+    "direction_rule": "select_direction_on_train_only"
+  },
+  "source_contract": {
+    "source_ids": [],
+    "official_or_public_sources": [],
+    "timestamp_field": "replace_before_use",
+    "timestamp_timezone": "UTC",
+    "ambiguous_timestamp_policy": "reject_or_freeze_before_returns",
+    "github_policy": "provenance_or_pre_registered_event_source_only_not_raw_commit_volume"
+  },
+  "eligible_universe": {
+    "assets": [],
+    "measured_markets": [],
+    "benchmark_symbol": "BTCUSDT",
+    "historical_window": {
+      "start": "YYYY-MM-DDTHH:MM:SSZ",
+      "end": "YYYY-MM-DDTHH:MM:SSZ"
+    },
+    "market_preexistence_rule": "measured_market_must_exist_before_event_time",
+    "coverage_rule": "complete_event_benchmark_and_control_candles_required",
+    "correlated_asset_policy": "one_vote_per_independent_economic_event"
+  },
+  "deduplication": {
+    "canonical_event_key_fields": [],
+    "duplicate_time_window_seconds": 0,
+    "representative_selection_rule": "replace_before_use",
+    "multi_asset_event_policy": "predefine_one_representative_or_mark_correlated_alternatives"
+  },
+  "measurement": {
+    "entry_price_rule": "first_candle_open_time_greater_or_equal_event_time",
+    "return_metrics": [
+      "signed_return_bps",
+      "excess_return_bps",
+      "max_abs_excursion_bps"
+    ],
+    "cost_bps_tests": [
+      10,
+      20
+    ],
+    "missing_candle_policy": "block_candidate"
+  },
+  "controls": {
+    "minimum_controls_per_event_horizon": 100,
+    "calendar_rule": "replace_before_use",
+    "event_exclusion_window_seconds": 14400,
+    "incomplete_controls_policy": "block_candidate"
+  },
+  "split_and_direction": {
+    "split_type": "chronological",
+    "train_fraction": 0.7,
+    "minimum_train_events": 14,
+    "minimum_holdout_events": 6,
+    "direction_selection": "train_median_signed_return_only",
+    "holdout_direction_change_allowed": false
+  },
+  "decision_thresholds": {
+    "min_events": 20,
+    "min_holdout_events": 6,
+    "min_controls": 100,
+    "min_percentile": 0.9,
+    "min_positive_fraction": 0.55,
+    "source_exhaustion_policy": "blocked_or_pivot_when_history_exhausted_below_thresholds"
+  },
+  "allowed_outputs": [
+    "audit_json",
+    "audit_markdown",
+    "normalized_events",
+    "input_hashes",
+    "decision_summary"
+  ],
+  "prohibited_actions": [
+    "change_symbol_source_horizon_or_cost_after_returns",
+    "promote_continue_research_to_paper_or_live",
+    "use_best_horizon_as_if_pre_registered",
+    "count_correlated_events_as_independent",
+    "hide_negative_candidates"
+  ]
+}

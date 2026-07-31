@@ -55,6 +55,43 @@ def build_control_times(
     return times
 
 
+def build_local_control_times(
+    *,
+    window_times: list[datetime],
+    window_radius_s: int,
+    every_s: int,
+    exclude_times: list[datetime] | None = None,
+    exclude_radius_s: int = 0,
+    limit: int | None = None,
+) -> list[datetime]:
+    if not window_times:
+        raise ValueError("at least one window time is required")
+    if window_radius_s < 0:
+        raise ValueError("window_radius_s must be non-negative")
+    if every_s <= 0:
+        raise ValueError("every_s must be positive")
+
+    centers = [value.astimezone(timezone.utc) for value in window_times]
+    radius = timedelta(seconds=window_radius_s)
+    start = min(centers) - radius
+    end = max(centers) + radius
+    first_epoch_s = int(start.timestamp())
+    aligned_epoch_s = ((first_epoch_s + every_s - 1) // every_s) * every_s
+    candidates = build_control_times(
+        start=datetime.fromtimestamp(aligned_epoch_s, tz=timezone.utc),
+        end=end,
+        every_s=every_s,
+        exclude_times=exclude_times,
+        exclude_radius_s=exclude_radius_s,
+    )
+    local_times = [
+        value
+        for value in candidates
+        if any(abs(value - center) <= radius for center in centers)
+    ]
+    return local_times[:limit] if limit is not None else local_times
+
+
 def _is_excluded(value: datetime, *, excluded: list[datetime], exclude_radius_s: int) -> bool:
     if not excluded:
         return False

@@ -127,6 +127,7 @@ def parse_static_schedule_events(
             raise ValueError(f"static schedule item in {source.source_id!r} is missing title")
         raw_text = " ".join(part for part in (title, description) if part).strip()
         event_time = _parse_datetime(item.get("event_time"))
+        published_at = _parse_datetime(item.get("published_at"))
         source_url = item.get("source_url") or source.homepage_url
         assets = tuple(item.get("assets") or source.assets)
         raw_payload = dict(item)
@@ -141,6 +142,16 @@ def parse_static_schedule_events(
             "window_start": item.get("window_start"),
             "window_end": item.get("window_end"),
         }
+        for metadata_key in (
+            "activation_time_basis",
+            "activation_block",
+            "activation_epoch",
+            "published_at_precision",
+            "github_provenance_url",
+            "github_provenance_status",
+        ):
+            if item.get(metadata_key) is not None:
+                metadata[metadata_key] = item.get(metadata_key)
         events.append(
             NewsEvent.create(
                 observed_at=parsed_observed_at,
@@ -148,7 +159,7 @@ def parse_static_schedule_events(
                 source_name=source.source_name,
                 source_url=source_url,
                 author_handle=source.author_handle,
-                published_at=None,
+                published_at=published_at,
                 event_time=event_time,
                 raw_text=raw_text,
                 assets=assets,

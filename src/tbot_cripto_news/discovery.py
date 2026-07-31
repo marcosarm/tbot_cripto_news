@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -483,10 +484,8 @@ def _coverage_row(
 def _first_entry_candle(candles: tuple[Any, ...], event: NewsEvent) -> Any | None:
     if event.event_time is None:
         return None
-    for candle in candles:
-        if candle.open_time >= event.event_time:
-            return candle
-    return None
+    index = bisect_left(candles, event.event_time, key=lambda candle: candle.open_time)
+    return candles[index] if index < len(candles) else None
 
 
 def build_event_candle_coverage_rows(
@@ -1500,6 +1499,7 @@ def build_news_sensitivity_baseline_comparison(
     symbols: set[str] | None = None,
     event_types: set[str] | None = None,
     horizons_s: set[int] | None = None,
+    include_all_event_types: bool = False,
 ) -> list[dict[str, Any]]:
     if min_events <= 0:
         raise ValueError("min_events must be positive")
@@ -1527,7 +1527,10 @@ def build_news_sensitivity_baseline_comparison(
             continue
         if selected_horizons is not None and horizon_s not in selected_horizons:
             continue
-        grouped_events[(symbol, str(row.get("asset") or ""), event_type, horizon_s)].append(row)
+        asset = str(row.get("asset") or "")
+        grouped_events[(symbol, asset, event_type, horizon_s)].append(row)
+        if include_all_event_types and event_type != "all":
+            grouped_events[(symbol, asset, "all", horizon_s)].append(row)
 
     baseline_candidates = [row for row in baseline_rows if _is_baseline_row(row)]
     if not baseline_candidates:
@@ -1723,6 +1726,7 @@ def build_news_sensitivity_baseline_comparison_report(
     symbols: set[str] | None = None,
     event_types: set[str] | None = None,
     horizons_s: set[int] | None = None,
+    include_all_event_types: bool = False,
 ) -> dict[str, Any]:
     event_rows = _load_csv_rows(event_rows_path)
     baseline_rows = _load_csv_rows(baseline_rows_path)
@@ -1734,6 +1738,7 @@ def build_news_sensitivity_baseline_comparison_report(
         symbols=symbols,
         event_types=event_types,
         horizons_s=horizons_s,
+        include_all_event_types=include_all_event_types,
     )
     _write_csv(comparison_output_path, comparison_rows, DISCOVERY_BASELINE_COMPARISON_COLUMNS)
     outputs: dict[str, Any] = {
@@ -1758,6 +1763,7 @@ def build_news_sensitivity_baseline_comparison_report(
         **outputs,
         "min_events": min_events,
         "min_baselines": min_baselines,
+        "include_all_event_types": include_all_event_types,
         "strong_discovery_candidates": sum(
             1 for row in comparison_rows if row["baseline_verdict"] == "strong_discovery_candidate"
         ),

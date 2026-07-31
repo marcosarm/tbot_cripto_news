@@ -109,3 +109,18 @@ def test_select_sources_filters_by_collector_type() -> None:
     )
 
     assert select_sources([schedule, telegram], collector_types={"static_schedule"}) == [schedule]
+
+
+def test_source_config_identifies_statuspage_source() -> None:
+    source = SourceConfig(
+        source_id="abc_statuspage",
+        source_name="ABC Status",
+        source_type=SourceType.NETWORK_INCIDENT,
+        collector="statuspage_api",
+        enabled=True,
+        assets=("ABC",),
+        homepage_url="https://status.example.test",
+    )
+
+    assert source.is_statuspage_source is True
+    assert source.is_feed_source is False

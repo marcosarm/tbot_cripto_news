@@ -19,6 +19,7 @@ class SourceType(str, Enum):
     GITHUB_COMMIT = "github_commit"
     GOVERNANCE = "governance"
     SECURITY_ADVISORY = "security_advisory"
+    NETWORK_INCIDENT = "network_incident"
     REGULATORY = "regulatory"
     UNKNOWN = "unknown"
 

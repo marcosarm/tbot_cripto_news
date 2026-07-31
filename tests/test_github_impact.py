@@ -65,6 +65,27 @@ def test_score_github_event_impact_penalizes_docs_and_ci_noise() -> None:
     assert "term:ci:-2" in row["negative_reasons"]
 
 
+def test_score_github_event_impact_drops_testnet_upgrade() -> None:
+    event = _github_event("testnet upgrade")
+
+    row = score_github_event_impact(event, min_impact_score=3)
+
+    assert row["keep_for_research"] is False
+    assert row["impact_score"] == 0
+    assert "term:upgrade:+3" in row["positive_reasons"]
+    assert "term:testnet:-4" in row["negative_reasons"]
+
+
+def test_score_github_event_impact_keeps_mainnet_upgrade() -> None:
+    event = _github_event("mainnet upgrade")
+
+    row = score_github_event_impact(event, min_impact_score=3)
+
+    assert row["keep_for_research"] is True
+    assert row["impact_tier"] == "high"
+    assert "term:mainnet:+4" in row["positive_reasons"]
+
+
 def test_release_gets_base_weight_but_draft_is_blocked() -> None:
     event = _github_event(
         "v2.3.0 mainnet validator release",

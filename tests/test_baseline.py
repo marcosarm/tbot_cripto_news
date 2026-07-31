@@ -6,6 +6,7 @@ import pytest
 from tbot_cripto_news.baseline import (
     build_baseline_events,
     build_control_times,
+    build_local_control_times,
     build_cross_pair_comparison,
     build_direction_comparison,
     compare_event_to_baseline,
@@ -51,6 +52,26 @@ def test_build_control_times_filters_utc_hours() -> None:
         datetime(2025, 8, 12, 0, 0, tzinfo=timezone.utc),
         datetime(2025, 8, 12, 1, 0, tzinfo=timezone.utc),
         datetime(2025, 8, 12, 7, 0, tzinfo=timezone.utc),
+    ]
+
+
+def test_build_local_control_times_uses_utc_grid_and_union_of_windows() -> None:
+    centers = [
+        datetime(2025, 8, 12, 1, 0, tzinfo=timezone.utc),
+        datetime(2025, 8, 13, 1, 0, tzinfo=timezone.utc),
+    ]
+
+    times = build_local_control_times(
+        window_times=centers,
+        window_radius_s=6 * 3600,
+        every_s=6 * 3600,
+        exclude_times=centers,
+        exclude_radius_s=3600,
+    )
+
+    assert times == [
+        datetime(2025, 8, 12, 6, 0, tzinfo=timezone.utc),
+        datetime(2025, 8, 13, 6, 0, tzinfo=timezone.utc),
     ]
 
 

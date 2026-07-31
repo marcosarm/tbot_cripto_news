@@ -20,6 +20,7 @@ class CollectorType(str, Enum):
     STATIC_SCHEDULE = "static_schedule"
     TELEGRAM_PUBLIC_CHANNEL = "telegram_public_channel"
     GITHUB_API = "github_api"
+    STATUSPAGE_API = "statuspage_api"
 
 
 FEED_COLLECTORS = {CollectorType.RSS.value, CollectorType.ATOM.value, CollectorType.RSS_ATOM.value}
@@ -27,6 +28,7 @@ ICALENDAR_COLLECTORS = {CollectorType.ICALENDAR.value}
 STATIC_SCHEDULE_COLLECTORS = {CollectorType.STATIC_SCHEDULE.value}
 TELEGRAM_COLLECTORS = {CollectorType.TELEGRAM_PUBLIC_CHANNEL.value, CollectorType.BINANCE_ANNOUNCEMENTS.value}
 GITHUB_COLLECTORS = {CollectorType.GITHUB_API.value}
+STATUSPAGE_COLLECTORS = {CollectorType.STATUSPAGE_API.value}
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +107,10 @@ class SourceConfig:
     @property
     def is_github_source(self) -> bool:
         return self.collector in GITHUB_COLLECTORS
+
+    @property
+    def is_statuspage_source(self) -> bool:
+        return self.collector in STATUSPAGE_COLLECTORS
 
 
 def load_sources(path: str | Path) -> list[SourceConfig]:

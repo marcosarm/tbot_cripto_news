@@ -80,11 +80,29 @@ def test_registered_ethereum_mainnet_upgrades_are_actionable() -> None:
     events = parse_static_schedule_events(source, observed_at=datetime(2026, 7, 9, 12, 0, tzinfo=timezone.utc))
 
     assert [event.metadata["schedule_id"] for event in events] == [
+        "ethereum_mainnet_byzantium_20171016",
+        "ethereum_mainnet_constantinople_st_petersburg_20190228",
+        "ethereum_mainnet_istanbul_20191208",
+        "ethereum_mainnet_muir_glacier_20200102",
+        "ethereum_mainnet_berlin_20210415",
+        "ethereum_mainnet_london_20210805",
+        "ethereum_mainnet_arrow_glacier_20211209",
+        "ethereum_mainnet_gray_glacier_20220630",
+        "ethereum_mainnet_merge_paris_20220915",
         "ethereum_mainnet_shapella_20230412",
         "ethereum_mainnet_dencun_20240313",
         "ethereum_mainnet_pectra_20250507",
     ]
     assert [event.event_time for event in events] == [
+        datetime(2017, 10, 16, 5, 22, 11, tzinfo=timezone.utc),
+        datetime(2019, 2, 28, 19, 52, 4, tzinfo=timezone.utc),
+        datetime(2019, 12, 8, 0, 25, 9, tzinfo=timezone.utc),
+        datetime(2020, 1, 2, 8, 30, 49, tzinfo=timezone.utc),
+        datetime(2021, 4, 15, 10, 7, 3, tzinfo=timezone.utc),
+        datetime(2021, 8, 5, 12, 33, 42, tzinfo=timezone.utc),
+        datetime(2021, 12, 9, 19, 55, 23, tzinfo=timezone.utc),
+        datetime(2022, 6, 30, 10, 54, 4, tzinfo=timezone.utc),
+        datetime(2022, 9, 15, 6, 42, 59, tzinfo=timezone.utc),
         datetime(2023, 4, 12, 22, 27, 35, tzinfo=timezone.utc),
         datetime(2024, 3, 13, 13, 55, tzinfo=timezone.utc),
         datetime(2025, 5, 7, 10, 5, 11, tzinfo=timezone.utc),
@@ -93,6 +111,9 @@ def test_registered_ethereum_mainnet_upgrades_are_actionable() -> None:
         row, kept_event = classify_schedule_event_quality(event, quote_assets=("USDT",))
         assert row["filter_reason"] == "actionable_schedule_event"
         assert row["usable_symbols"] == "ETHUSDT"
+        assert event.published_at is not None
+        assert event.published_at < event.event_time
+        assert event.metadata["event_type"] == "upgrade"
         assert kept_event is not None
 
 

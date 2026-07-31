@@ -127,15 +127,18 @@ O comando `build-artifact-index` cria um inventario JSON/Markdown dos artefatos 
 
 ## Estado documentado
 
-O snapshot versionado mais recente da auditoria de pesquisa esta em `docs/research_audit_status.md`.
+A decisao versionada mais recente esta em `docs/thesis_decision_20260731.md`.
 
 Resumo atual:
 
-- a auditoria varre comparacoes locais em `runs/**/comparison*.json`;
-- `formal_research_ready_true=0`;
-- nenhum candidato esta aprovado para paper/live;
-- o melhor item de estudo e `XRPUSDC long hold=900 delay=0`, tratado como near-miss contra o baseline pre-anuncio de 48 runs;
-- o unico `beats_all_baselines=true` e fraco, pois usa baseline com apenas 1 run.
+- a tese direcional de curto prazo por noticias, updates, statuspages, listagens e GitHub foi encerrada como nao validada;
+- a auditoria final esta em `runs/thesis_audit_20260731/thesis_audit.json`, hash `995c502675e87d7c92f9344bd62c6aed48b216ba49e9160c74e4564c0bb8b51d`;
+- resultado final: `tradable_thesis=0`, `continue_research=0`, `blocked_or_pivot=4`;
+- nenhum candidato esta aprovado para `btengine` amplo, paper trading, live trading ou promocao operacional;
+- uma retomada exige nova hipotese pre-registrada antes de observar retornos, com familia de eventos maior, timestamp publico independente, deduplicacao e criterios congelados;
+- o template para essa retomada esta em `docs/hypothesis_preregistration_template.md` e `config/hypothesis_preregistration_template.json`.
+
+O snapshot antigo da auditoria de pesquisa esta em `docs/research_audit_status.md` e deve ser lido como historico, nao como recomendacao operacional atual.
 
 Snapshot de descoberta GitHub em 2026-07-07:
 

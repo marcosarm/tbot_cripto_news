@@ -9,6 +9,7 @@ from typing import Any
 
 from .baseline import (
     build_control_times,
+    build_local_control_times,
     build_cross_pair_comparison,
     build_direction_comparison,
     compare_event_to_baseline,
@@ -42,7 +43,7 @@ from .events import utc_now
 from .feeds import collect_feed_source
 from .github_sources import collect_github_source
 from .github_impact import build_github_impact_report
-from .market_data import collect_binance_klines_to_csv
+from .market_data import collect_binance_klines_to_csv, merge_binance_klines_csv
 from .market_labels import build_labels_from_events
 from .manifest import build_dataset_manifest, write_manifest_outputs
 from .poc import run_xrpusdc_poc
@@ -50,8 +51,10 @@ from .research_audit import build_research_audit, write_research_audit_outputs
 from .schedules import collect_schedule_source
 from .schedule_filter import build_schedule_event_filter_report
 from .sources import load_sources, select_sources
+from .statuspage import collect_statuspage_source
 from .storage import append_events_jsonl, filter_events_jsonl, iter_events_jsonl
 from .telegram import collect_telegram_source
+from .thesis_audit import build_thesis_audit, write_thesis_audit_outputs
 
 
 def _existing_event_keys(path: Path) -> set[tuple[str, str]]:
@@ -205,6 +208,46 @@ def collect_schedules_command(args: argparse.Namespace) -> dict[str, Any]:
         "dry_run": bool(args.dry_run),
         "output": str(output_path),
         "observed_at": observed_at.isoformat(),
+    }
+
+
+def collect_statuspage_command(args: argparse.Namespace) -> dict[str, Any]:
+    sources = load_sources(args.sources)
+    selected = select_sources(
+        sources,
+        source_ids=set(args.source_id) if args.source_id else None,
+        collector_types={"statuspage_api"},
+        include_disabled=args.include_disabled,
+    )
+    observed_at = utc_now().astimezone(timezone.utc)
+    output_path = Path(args.output)
+    result = _write_deduped_events(
+        output_path=output_path,
+        source_events=[
+            (
+                source.source_id,
+                collect_statuspage_source(
+                    source,
+                    observed_at=observed_at,
+                    limit=args.limit_per_source,
+                    timeout_seconds=args.timeout_s,
+                ),
+            )
+            for source in selected
+        ],
+        dry_run=args.dry_run,
+    )
+    return {
+        **result,
+        "selected_sources": len(selected),
+        "dry_run": bool(args.dry_run),
+        "output": str(output_path),
+        "observed_at": observed_at.isoformat(),
+        "research_boundary": {
+            "mode": "research_only",
+            "real_trading": False,
+            "promotion_claim": False,
+        },
     }
 
 
@@ -426,6 +469,19 @@ def collect_binance_klines_command(args: argparse.Namespace) -> dict[str, Any]:
         market=args.market,
         limit=args.limit,
         timeout_seconds=args.timeout_s,
+        request_retries=args.request_retries,
+        retry_backoff_seconds=args.retry_backoff_s,
+    )
+
+
+def merge_binance_klines_command(args: argparse.Namespace) -> dict[str, Any]:
+    return merge_binance_klines_csv(
+        args.input,
+        args.output,
+        manifest_path=args.manifest,
+        interval=args.interval,
+        symbol=args.symbol,
+        market=args.market,
     )
 
 
@@ -508,6 +564,7 @@ def compare_news_sensitivity_baseline_command(args: argparse.Namespace) -> dict[
         symbols={symbol.upper() for symbol in args.symbol} if args.symbol else None,
         event_types={event_type.lower() for event_type in args.event_type} if args.event_type else None,
         horizons_s={int(horizon_s) for horizon_s in args.horizon_s} if args.horizon_s else None,
+        include_all_event_types=args.include_all_event_types,
     )
 
 
@@ -651,19 +708,30 @@ def summarize_btengine_runs_command(args: argparse.Namespace) -> dict[str, Any]:
 def build_baseline_events_command(args: argparse.Namespace) -> dict[str, Any]:
     explicit_times = [parse_utc_datetime(value) for value in (args.event_time or [])]
     grid_times = []
+    exclusion_times = [parse_utc_datetime(value) for value in (args.exclude_time or [])]
     if args.start and args.end:
         grid_times = build_control_times(
             start=parse_utc_datetime(args.start),
             end=parse_utc_datetime(args.end),
             every_s=args.every_s,
-            exclude_times=[parse_utc_datetime(value) for value in (args.exclude_time or [])],
+            exclude_times=exclusion_times,
             exclude_radius_s=args.exclude_radius_s,
             include_hours=set(args.hour) if args.hour else None,
             limit=args.limit,
         )
-    event_times = explicit_times + grid_times
+    local_times = []
+    if args.window_around_time:
+        local_times = build_local_control_times(
+            window_times=[parse_utc_datetime(value) for value in args.window_around_time],
+            window_radius_s=args.window_radius_s,
+            every_s=args.every_s,
+            exclude_times=exclusion_times,
+            exclude_radius_s=args.exclude_radius_s,
+            limit=args.limit,
+        )
+    event_times = sorted(set(explicit_times + grid_times + local_times))
     if not event_times:
-        raise ValueError("provide --event-time or --start/--end")
+        raise ValueError("provide --event-time, --start/--end or --window-around-time")
     return write_baseline_events(
         args.output,
         asset=args.asset,
@@ -760,6 +828,33 @@ def build_research_audit_command(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def build_thesis_audit_command(args: argparse.Namespace) -> dict[str, Any]:
+    cost_bps = tuple(args.cost_bps or [10.0, 20.0])
+    audit = build_thesis_audit(
+        train_fraction=args.train_fraction,
+        min_events=args.min_events,
+        min_holdout_events=args.min_holdout_events,
+        min_controls=args.min_controls,
+        min_percentile=args.min_percentile,
+        min_positive_fraction=args.min_positive_fraction,
+        cost_bps=cost_bps,
+    )
+    outputs = write_thesis_audit_outputs(
+        audit,
+        report_path=args.report_output,
+        json_path=args.json_output,
+    )
+    return {
+        **outputs,
+        "candidates": audit["totals"]["candidates"],
+        "tradable_thesis": audit["totals"]["tradable_thesis"],
+        "continue_research": audit["totals"]["continue_research"],
+        "blocked_or_pivot": audit["totals"]["blocked_or_pivot"],
+        "audit_hash": audit["audit_hash"],
+        "research_boundary": audit["research_boundary"],
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tbot-cripto-news")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -784,6 +879,19 @@ def build_parser() -> argparse.ArgumentParser:
     collect_schedules.add_argument("--limit-per-source", type=int, default=None, help="Maximum events to keep per source.")
     collect_schedules.add_argument("--dry-run", action="store_true", help="Collect and deduplicate without writing output.")
     collect_schedules.set_defaults(func=collect_schedules_command)
+
+    collect_statuspage = subparsers.add_parser(
+        "collect-statuspage",
+        help="Collect timestamped incidents from official Statuspage APIs.",
+    )
+    collect_statuspage.add_argument("--sources", default="config/sources.json", help="Path to source registry JSON.")
+    collect_statuspage.add_argument("--output", default="data/raw/news_events.jsonl", help="Output events JSONL path.")
+    collect_statuspage.add_argument("--source-id", action="append", help="Collect only this source_id. Can be repeated.")
+    collect_statuspage.add_argument("--include-disabled", action="store_true", help="Allow disabled sources when explicitly selected.")
+    collect_statuspage.add_argument("--limit-per-source", type=int, default=None, help="Maximum incidents to keep per source.")
+    collect_statuspage.add_argument("--timeout-s", type=float, default=20.0, help="HTTP timeout in seconds.")
+    collect_statuspage.add_argument("--dry-run", action="store_true", help="Collect and deduplicate without writing output.")
+    collect_statuspage.set_defaults(func=collect_statuspage_command)
 
     collect_github = subparsers.add_parser(
         "collect-github",
@@ -892,7 +1000,26 @@ def build_parser() -> argparse.ArgumentParser:
     klines.add_argument("--market", choices=["spot", "usdm_futures"], default="spot")
     klines.add_argument("--limit", type=int, default=1000, help="Per-request kline limit.")
     klines.add_argument("--timeout-s", type=float, default=20.0, help="HTTP timeout in seconds.")
+    klines.add_argument("--request-retries", type=int, default=3, help="Retries per failed HTTP page.")
+    klines.add_argument(
+        "--retry-backoff-s",
+        type=float,
+        default=1.0,
+        help="Initial retry backoff in seconds; subsequent retries use exponential backoff.",
+    )
     klines.set_defaults(func=collect_binance_klines_command)
+
+    merge_klines = subparsers.add_parser(
+        "merge-binance-klines",
+        help="Merge validated Binance candle CSV blocks and write a gap manifest.",
+    )
+    merge_klines.add_argument("--input", action="append", required=True, help="Input candle CSV. Can be repeated.")
+    merge_klines.add_argument("--output", required=True, help="Merged candle CSV path.")
+    merge_klines.add_argument("--manifest", required=True, help="Output validation manifest JSON path.")
+    merge_klines.add_argument("--interval", default="1m", help="Expected Binance candle interval.")
+    merge_klines.add_argument("--symbol", help="Expected symbol across all input rows.")
+    merge_klines.add_argument("--market", choices=["spot", "usdm_futures"], help="Expected market across all rows.")
+    merge_klines.set_defaults(func=merge_binance_klines_command)
 
     discovery = subparsers.add_parser(
         "build-news-sensitivity",
@@ -1054,6 +1181,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=30,
         help="Minimum control sample for ok status.",
+    )
+    discovery_baseline.add_argument(
+        "--include-all-event-types",
+        action="store_true",
+        help="Also compare all selected event types as one aggregate group.",
     )
     discovery_baseline.set_defaults(func=compare_news_sensitivity_baseline_command)
 
@@ -1217,6 +1349,17 @@ def build_parser() -> argparse.ArgumentParser:
     baseline_events.add_argument("--event-time", action="append", help="Explicit UTC control timestamp. Can be repeated.")
     baseline_events.add_argument("--start", help="Grid start timestamp.")
     baseline_events.add_argument("--end", help="Grid end timestamp.")
+    baseline_events.add_argument(
+        "--window-around-time",
+        action="append",
+        help="Center timestamp for a local control window. Can be repeated.",
+    )
+    baseline_events.add_argument(
+        "--window-radius-s",
+        type=int,
+        default=1_296_000,
+        help="Radius around each local window center. Defaults to 15 days.",
+    )
     baseline_events.add_argument("--every-s", type=int, default=3600, help="Grid step in seconds.")
     baseline_events.add_argument("--exclude-time", action="append", help="Timestamp to exclude from the grid. Can be repeated.")
     baseline_events.add_argument("--exclude-radius-s", type=int, default=0, help="Exclude grid controls within this radius around excluded timestamps.")
@@ -1319,6 +1462,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="Percentile threshold used to queue non-winning candidates for more research.",
     )
     research_audit.set_defaults(func=build_research_audit_command)
+
+    thesis_audit = subparsers.add_parser(
+        "build-thesis-audit",
+        help="Validate candidate news theses with temporal holdout, costs, and research-only blockers.",
+    )
+    thesis_audit.add_argument(
+        "--json-output",
+        default="runs/thesis_audit_20260731/thesis_audit.json",
+        help="Output thesis audit JSON path.",
+    )
+    thesis_audit.add_argument(
+        "--report-output",
+        default="runs/thesis_audit_20260731/thesis_audit.md",
+        help="Output thesis audit Markdown report path.",
+    )
+    thesis_audit.add_argument("--train-fraction", type=float, default=0.7, help="Chronological train split fraction.")
+    thesis_audit.add_argument("--min-events", type=int, default=20, help="Minimum total events required.")
+    thesis_audit.add_argument("--min-holdout-events", type=int, default=6, help="Minimum holdout events required.")
+    thesis_audit.add_argument("--min-controls", type=int, default=100, help="Minimum control rows required.")
+    thesis_audit.add_argument("--min-percentile", type=float, default=0.9, help="Minimum event-vs-control percentile.")
+    thesis_audit.add_argument(
+        "--min-positive-fraction",
+        type=float,
+        default=0.55,
+        help="Minimum positive fraction in train and holdout after train-selected direction.",
+    )
+    thesis_audit.add_argument(
+        "--cost-bps",
+        action="append",
+        type=float,
+        default=None,
+        help="Roundtrip cost in bps to deduct from holdout returns. Can be repeated.",
+    )
+    thesis_audit.set_defaults(func=build_thesis_audit_command)
     return parser
 
 

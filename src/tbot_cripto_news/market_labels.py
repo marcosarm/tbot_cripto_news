@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -122,17 +123,17 @@ def _event_symbol(event: NewsEvent, default_quote_asset: str) -> str | None:
 
 
 def _entry_candle(candles: tuple[Candle, ...], event_time: datetime) -> Candle | None:
-    for candle in candles:
-        if candle.open_time >= event_time:
-            return candle
-    return None
+    index = bisect_left(candles, event_time, key=lambda candle: candle.open_time)
+    return candles[index] if index < len(candles) else None
 
 
 def _window_candles(candles: tuple[Candle, ...], start: datetime, end: datetime) -> tuple[Candle, ...]:
     def label_time(candle: Candle) -> datetime:
         return candle.close_time or candle.open_time
 
-    return tuple(candle for candle in candles if start <= candle.open_time and label_time(candle) <= end)
+    start_index = bisect_left(candles, start, key=lambda candle: candle.open_time)
+    end_index = bisect_right(candles, end, key=lambda candle: candle.open_time)
+    return tuple(candle for candle in candles[start_index:end_index] if label_time(candle) <= end)
 
 
 def _basis_points(value: float) -> float:
@@ -171,7 +172,9 @@ def build_market_reaction_label(
         volume = sum(candle.volume for candle in window if candle.volume is not None)
 
         volume_ratio = None
-        prior = tuple(candle for candle in candles if candle.open_time < event_time)[-baseline_volume_window:]
+        prior_end = bisect_left(candles, event_time, key=lambda candle: candle.open_time)
+        prior_start = max(0, prior_end - baseline_volume_window)
+        prior = candles[prior_start:prior_end]
         prior_volumes = [candle.volume for candle in prior if candle.volume is not None]
         if prior_volumes and any(volume for volume in prior_volumes):
             baseline = sum(prior_volumes) / len(prior_volumes)

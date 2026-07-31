@@ -77,6 +77,7 @@ HIGH_IMPACT_TERMS = {
 
 NOISE_TERMS = {
     "test": -2,
+    "testnet": -4,
     "tests": -2,
     "ci": -2,
     "lint": -2,

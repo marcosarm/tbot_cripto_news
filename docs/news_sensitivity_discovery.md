@@ -1242,6 +1242,64 @@ Nenhum dos cinco eventos passou pelo gate de mercado USD-M equivalente pre-exist
 
 A auditoria esta em `runs/binance_announcements_cms_backfill_20260709/publication_cohort_candidate_search_285_20260730/audit.json`. `eligible_new_events=0`: nenhum candle foi persistido e nenhum retorno, excursao, controle ou `btengine` foi calculado. O inventario pos-v2 permanece 2/6, a coorte v2 fica inalterada e faltam 4 eventos independentes antes de congelar um contrato futuro. A recomendacao pragmatica atual e continuar esta fonte somente ate formar seis eventos pos-v2 independentes sem observar resultado; se a taxa de achados voltar a travar nos proximos checkpoints, pivotar a proxima linha para upgrades oficiais, releases e eventos GitHub filtrados.
 
+### Busca do quinto evento: checkpoint CMS 290
+
+O lote seguinte adicionou cinco detalhes CMS sem erro de lista ou detalhe. O corpus passou de 285 para 290 artigos, com 290 `event_id` e 290 article codes distintos. O filtro reteve 132 listagens cripto e rejeitou 158 artigos: 97 `not_direct_listing_announcement`, 45 `tradfi_or_stock_underlying`, oito `commodity_or_macro_underlying` e oito `event_type_not_selected`.
+
+Tres artigos novos foram mantidos: `VTHOUSDT`, `OGUSDT` e `MELANIAUSDT`. Dois artigos foram rejeitados como atualizacao operacional/copy trading sem listagem direta. O `exchangeInfo` oficial e os arquivos mensais da Binance Vision mostram que os tres contratos USDT iniciaram nos proprios horarios anunciados, depois de `published_at`; `VTHOUSDC`, `OGUSDC` e `MELANIAUSDC` estavam ausentes. A igualdade exata no corpus tambem encontrou cada USDT somente no proprio anuncio.
+
+Como procedencia, `VTHO` teve backlink verificado para `https://github.com/vechain`; `OG` ficou apenas como ecossistema Chiliz, nao repositorio especifico do ativo; `MELANIA` ficou sem Git oficial verificado. Git continua sendo procedencia, nao evidencia de timing de mercado. A auditoria esta em `runs/binance_announcements_cms_backfill_20260709/publication_cohort_candidate_search_290_20260730/audit.json`. `eligible_new_events=0`: nenhum preco, retorno, controle ou `btengine` foi calculado. O inventario pos-v2 permanece 2/6 e faltam 4 eventos independentes antes de congelar um contrato futuro.
+
+### Busca do quinto evento: checkpoint CMS 295
+
+O lote seguinte adicionou cinco detalhes CMS sem erro de lista ou detalhe. O corpus passou de 290 para 295 artigos, com 295 `event_id` e 295 article codes distintos. O filtro reteve 136 listagens cripto e rejeitou 159 artigos: 98 `not_direct_listing_announcement`, 45 `tradfi_or_stock_underlying`, oito `commodity_or_macro_underlying` e oito `event_type_not_selected`.
+
+Quatro artigos novos foram mantidos: `TRUMPUSDT`, `ARCUSDT`/`AVAAIUSDT`, `PROMUSDT` e `SONICUSDT`; um artigo de copy trading foi rejeitado. O gate de mercado independente reprovou todos: os contratos USDT iniciaram no horario anunciado, `TRUMPUSDC` so apareceu em evento posterior, e as demais contrapartes USDC nao apareceram no `exchangeInfo` nem nos arquivos mensais. `FTMUSDT` existia antes de `SONICUSDT`, mas foi rejeitado como ciclo/ticker anterior, nao como mercado equivalente independente sob o contrato congelado.
+
+Como procedencia, `PROM` e `SONIC` tiveram backlinks de dominio para GitHub; `ARC` ficou como framework subjacente e `AVAAI`/`TRUMP` sem Git oficial verificado. A auditoria esta em `runs/binance_announcements_cms_backfill_20260709/publication_cohort_candidate_search_295_20260730/audit.json`. `eligible_new_events=0`: nenhum preco, retorno, controle ou `btengine` foi calculado. O inventario pos-v2 permanece 2/6 e faltam 4 eventos independentes antes de congelar um contrato futuro.
+
+### Busca do quinto evento: checkpoint CMS 300
+
+O lote seguinte adicionou cinco detalhes CMS sem erro de lista ou detalhe. O corpus passou de 295 para 300 artigos, com 300 `event_id` e 300 article codes distintos. O filtro reteve 137 listagens cripto e rejeitou 163 artigos: 102 `not_direct_listing_announcement`, 45 `tradfi_or_stock_underlying`, oito `commodity_or_macro_underlying` e oito `event_type_not_selected`.
+
+Apenas um artigo novo foi mantido, com `COOKIEUSDT`, `ALCHUSDT` e `SWARMSUSDT`; quatro artigos operacionais de collateral, funding, leverage e margin tiers foram rejeitados. O `exchangeInfo` oficial e os arquivos mensais confirmam que os tres USDT iniciaram depois de `published_at`, nos horarios anunciados, e que `COOKIEUSDC`, `ALCHUSDC` e `SWARMSUSDC` estavam ausentes. Assim, nenhum evento novo possui mercado USD-M equivalente pre-existente.
+
+Como procedencia, `SWARMS` teve backlink para `https://github.com/The-Swarm-Corporation`; `COOKIE` e `ALCH` ficaram sem Git oficial verificado. A auditoria esta em `runs/binance_announcements_cms_backfill_20260709/publication_cohort_candidate_search_300_20260730/audit.json`. `eligible_new_events=0`: nenhum preco, retorno, controle ou `btengine` foi calculado. O inventario pos-v2 permanece 2/6, a coorte v2 fica inalterada e faltam 4 eventos independentes antes de congelar um contrato futuro.
+
+### Ranking direcional de statuspages oficiais
+
+A rodada local `runs/statuspage_candidate_leaderboard_20260730/` consolida as statuspages oficiais ja coletadas para `SOLUSDT`, `FLOWUSDT`, `ICPUSDT` e `IMXUSDT`. O ranking compara a excursao absoluta maxima contra controles locais sem evento e adiciona uma leitura direcional por retorno excedente contra `BTCUSDT`. A fronteira permanece `research_only`: o arquivo registra `btengine_run=false`, `real_trading=false` e `promotion_claim=false`.
+
+O melhor resultado com amostra suficiente continua sendo `SOLUSDT` em incidentes oficiais de Solana no horizonte de 1h. O agregado tem 25 eventos, 720 controles, mediana de excursao maxima de `169.6097` bps, percentil `0.7847` contra controles e direcao `mixed`. O subtipo `network_incident_minor` tem 19 eventos, mediana de retorno excedente de `32.3070` bps, fracao positiva de `0.6316`, percentil `0.7778` e vies `long`, mas ainda abaixo do p90 dos controles.
+
+Os sinais aparentemente mais fortes de short em `SOLUSDT/network_incident_major` e `SOLUSDT/network_incident_critical` sao finos demais: 2 e 4 eventos, respectivamente. `FLOWUSDT`, `ICPUSDT` e `IMXUSDT` nao sustentaram vantagem agregada contra controles com amostra suficiente. A decisao pratica e nao abrir matriz ampla no `btengine` por statuspage agora; se insistir em SOL, o proximo passo deve ser ampliar incidentes/fontes oficiais ou rodar somente uma matriz exploratoria pequena e explicitamente nao-promocional.
+
+### Auditoria de tese economica 2026-07-31
+
+A rodada `runs/thesis_audit_20260731/` transforma a recomendacao pratica em gate reproduzivel. O comando `python -m tbot_cripto_news.cli build-thesis-audit` le os principais candidatos locais, aplica split temporal cronologico 70/30, escolhe direcao apenas no treino, testa holdout com custos conservadores de 10 e 20 bps e preserva a fronteira `research_only`, com `real_trading=false`, `paper_trading=false` e `promotion_claim=false`.
+
+#### Fechamento das amostras oficiais
+
+A API oficial da Solana Statuspage possui 30 incidentes entre 2022-01-06 e 2024-02-06. Depois dos filtros congelados de mainnet e severidade `minor|major|critical`, restam exatamente 25 incidentes; todos os 25 IDs ja estavam em `data/raw/solana_statuspage_incidents_v2_20260730.jsonl`. O historico oficial dessa fonte esta esgotado no estado atual: nao ha incidente independente faltante para elevar `network_incident_minor` de 19 para o minimo de 20.
+
+Para Ethereum, a primeira vela `ETHUSDT` da Binance e `2017-08-17T04:00:00Z`. Byzantium era o unico upgrade mainnet elegivel omitido depois desse inicio. A ativacao foi confirmada no bloco `4.370.000`, em `2017-10-16T05:22:11Z`, hash `0xb1fcff633029ee18ab6482b58ff8b6e95dd7c82a954c852157152a7a6d32785e`, com anuncio oficial da Ethereum Foundation e implementacao no repositorio oficial `ethereum/execution-specs`. Forks anteriores sao inelegiveis por antecederem o mercado `ETHUSDT` da Binance.
+
+A rodada final `runs/ethereum_mainnet_upgrades_byzantium_20260731/` cobre `12/12` upgrades, usa 498 controles validos entre 528 gerados e produz o seguinte resultado:
+
+| horizonte | eventos | controles | percentil contra controles | veredito |
+| ---: | ---: | ---: | ---: | --- |
+| 1h | 12 | 498 | 0.8133 | `continue_research` mecanico, ainda abaixo do p90 |
+| 4h | 12 | 498 | 0.5663 | `deprioritize` |
+| 24h | 12 | 498 | 0.5904 | `deprioritize` |
+
+Em 1h, Byzantium elevou o percentil anterior de `0.7692` para `0.8133`. A direcao escolhida somente no treino continua `long`; o holdout tem quatro eventos, mediana bruta de `43.8285` bps, fracao positiva de `0.75` e medianas liquidas de `33.8285` e `23.8285` bps depois de 10 e 20 bps de custo. Esses numeros sao promissores, mas insuficientes: faltam oito eventos para `min_events=20`, dois no holdout para `min_holdout_events=6` e o efeito continua abaixo de `min_percentile=0.9`. Como o historico elegivel esta esgotado, nao existe ampliacao retrospectiva honesta dentro desse contrato.
+
+#### Decisao final da tese atual
+
+O gate final registra `tradable_thesis=0`, `continue_research=0` e `blocked_or_pivot=4`, hash `995c502675e87d7c92f9344bd62c6aed48b216ba49e9160c74e4564c0bb8b51d`. Os candidatos oficiais de Solana e Ethereum foram reclassificados como `blocked_or_pivot` porque suas amostras historicas estao esgotadas sem atingir os limiares congelados. `sol_github_commit_1h` permanece bloqueado por duplicidade material de SHA/horario e fracao positiva insuficiente no holdout; `sol_statuspage_all_1h` permanece bloqueado por holdout negativo e retorno liquido negativo depois de custos.
+
+Conclusao sincera: o projeto funciona como pipeline de pesquisa, mas a tese atual de sinal direcional de curto prazo por noticias/updates nao demonstrou vantagem suficiente e nao justifica mais trabalho no `btengine`, paper trading ou trading real. A linha atual deve ser encerrada como nao validada. Uma retomada so e justificavel com uma familia de eventos materialmente mais ampla, timestamp publico independente e contrato de selecao congelado antes de observar retornos; Git de projetos continua util para procedencia e descoberta, nao como gatilho direcional bruto.
+
 ## Referencias
 
 - Binance Spot API market data: https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -54,6 +57,7 @@ BINANCE_KLINE_CSV_COLUMNS = (
 )
 
 KlineFetcher = Callable[[str, float], list[list[Any]]]
+SleepFunction = Callable[[float], None]
 
 
 def parse_utc_datetime(value: str | datetime) -> datetime:
@@ -157,7 +161,10 @@ def fetch_binance_klines(
     market: str = "spot",
     limit: int = 1000,
     timeout_seconds: float = 20.0,
+    request_retries: int = 3,
+    retry_backoff_seconds: float = 1.0,
     fetcher: KlineFetcher | None = None,
+    sleep: SleepFunction = time.sleep,
 ) -> list[list[Any]]:
     start_utc = parse_utc_datetime(start)
     end_utc = parse_utc_datetime(end)
@@ -165,6 +172,10 @@ def fetch_binance_klines(
         raise ValueError("end must be greater than or equal to start")
     if interval not in INTERVAL_SECONDS:
         raise ValueError(f"unsupported kline interval: {interval!r}")
+    if request_retries < 0:
+        raise ValueError("request_retries must be non-negative")
+    if retry_backoff_seconds < 0:
+        raise ValueError("retry_backoff_seconds must be non-negative")
 
     endpoint = _endpoint_for_market(market)
     normalized_limit = _limit_for_market(market, limit)
@@ -185,7 +196,15 @@ def fetch_binance_klines(
                 "limit": normalized_limit,
             }
         )
-        batch = fetch(f"{endpoint}?{query}", timeout_seconds)
+        url = f"{endpoint}?{query}"
+        for attempt in range(request_retries + 1):
+            try:
+                batch = fetch(url, timeout_seconds)
+                break
+            except (URLError, TimeoutError, OSError):
+                if attempt >= request_retries:
+                    raise
+                sleep(retry_backoff_seconds * (2**attempt))
         if not batch:
             break
 
@@ -247,6 +266,108 @@ def write_binance_klines_csv(
     }
 
 
+def merge_binance_klines_csv(
+    input_paths: list[str | Path],
+    output_path: str | Path,
+    *,
+    manifest_path: str | Path,
+    interval: str,
+    symbol: str | None = None,
+    market: str | None = None,
+) -> dict[str, Any]:
+    if not input_paths:
+        raise ValueError("at least one input candle CSV is required")
+    if interval not in INTERVAL_SECONDS:
+        raise ValueError(f"unsupported kline interval: {interval!r}")
+
+    expected_symbol = symbol.upper() if symbol else None
+    expected_market = market.lower() if market else None
+    rows_by_time: dict[datetime, dict[str, str]] = {}
+    duplicate_open_times = 0
+    input_rows = 0
+
+    for input_path in input_paths:
+        source = Path(input_path)
+        with source.open("r", encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            missing_columns = set(BINANCE_KLINE_CSV_COLUMNS) - set(reader.fieldnames or ())
+            if missing_columns:
+                raise ValueError(f"missing Binance kline columns in {source}: {sorted(missing_columns)}")
+            for row in reader:
+                input_rows += 1
+                row_symbol = str(row["symbol"]).upper()
+                row_market = str(row["market"]).lower()
+                expected_symbol = expected_symbol or row_symbol
+                expected_market = expected_market or row_market
+                if row_symbol != expected_symbol:
+                    raise ValueError(f"unexpected symbol in {source}: {row_symbol!r}")
+                if row_market != expected_market:
+                    raise ValueError(f"unexpected market in {source}: {row_market!r}")
+                open_time = parse_utc_datetime(row["open_time"])
+                existing = rows_by_time.get(open_time)
+                if existing is not None:
+                    duplicate_open_times += 1
+                    if existing != row:
+                        raise ValueError(f"conflicting candle for {open_time.isoformat()}")
+                    continue
+                rows_by_time[open_time] = row
+
+    ordered_times = sorted(rows_by_time)
+    interval_seconds = INTERVAL_SECONDS[interval]
+    gaps: list[dict[str, Any]] = []
+    for previous, current in zip(ordered_times, ordered_times[1:]):
+        delta_seconds = int((current - previous).total_seconds())
+        if delta_seconds == interval_seconds:
+            continue
+        if delta_seconds <= 0 or delta_seconds % interval_seconds != 0:
+            raise ValueError(
+                f"candle timestamps do not align to {interval}: "
+                f"{previous.isoformat()} -> {current.isoformat()}"
+            )
+        gaps.append(
+            {
+                "after": previous.isoformat(),
+                "before": current.isoformat(),
+                "missing_intervals": delta_seconds // interval_seconds - 1,
+            }
+        )
+
+    target = Path(output_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=BINANCE_KLINE_CSV_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows_by_time[open_time] for open_time in ordered_times)
+
+    output_sha256 = hashlib.sha256(target.read_bytes()).hexdigest()
+    manifest = {
+        "schema_version": 1,
+        "inputs": [str(Path(path)) for path in input_paths],
+        "output": str(target),
+        "output_sha256": output_sha256,
+        "symbol": expected_symbol,
+        "market": expected_market,
+        "interval": interval,
+        "input_rows": input_rows,
+        "rows": len(ordered_times),
+        "duplicate_open_times": duplicate_open_times,
+        "first_open_time": ordered_times[0].isoformat() if ordered_times else None,
+        "last_open_time": ordered_times[-1].isoformat() if ordered_times else None,
+        "gap_count": len(gaps),
+        "gaps": gaps,
+        "research_only": True,
+        "real_trading": False,
+        "promotion_claim": False,
+    }
+    manifest_target = Path(manifest_path)
+    manifest_target.parent.mkdir(parents=True, exist_ok=True)
+    manifest_target.write_text(
+        json.dumps(manifest, ensure_ascii=True, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return {**manifest, "manifest": str(manifest_target)}
+
+
 def collect_binance_klines_to_csv(
     *,
     output_path: str | Path,
@@ -257,6 +378,8 @@ def collect_binance_klines_to_csv(
     market: str = "spot",
     limit: int = 1000,
     timeout_seconds: float = 20.0,
+    request_retries: int = 3,
+    retry_backoff_seconds: float = 1.0,
 ) -> dict[str, Any]:
     rows = fetch_binance_klines(
         symbol=symbol,
@@ -266,6 +389,8 @@ def collect_binance_klines_to_csv(
         market=market,
         limit=limit,
         timeout_seconds=timeout_seconds,
+        request_retries=request_retries,
+        retry_backoff_seconds=retry_backoff_seconds,
     )
     output = write_binance_klines_csv(rows, output_path, symbol=symbol, market=market)
     return {
@@ -274,6 +399,8 @@ def collect_binance_klines_to_csv(
         "start": parse_utc_datetime(start).isoformat(),
         "end": parse_utc_datetime(end).isoformat(),
         "limit": _limit_for_market(market, limit),
+        "request_retries": request_retries,
+        "retry_backoff_seconds": retry_backoff_seconds,
         "research_only": True,
         "real_trading": False,
     }

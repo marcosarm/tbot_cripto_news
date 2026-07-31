@@ -15,6 +15,7 @@ from tbot_cripto_news.cli import (
     collect_github_command,
     collect_rss_command,
     collect_schedules_command,
+    collect_statuspage_command,
     split_dataset_command,
 )
 from tbot_cripto_news.events import NewsEvent, SourceType
@@ -86,6 +87,58 @@ def _collect_feed_source_with_xml(xml: str):
         return events[:limit] if limit is not None else events
 
     return collect
+
+
+def test_collect_statuspage_command_deduplicates_events(tmp_path, monkeypatch) -> None:
+    sources_path = tmp_path / "sources.json"
+    output_path = tmp_path / "events.jsonl"
+    sources_path.write_text(
+        """
+        [
+          {
+            "source_id": "abc_statuspage",
+            "source_name": "ABC Status",
+            "source_type": "network_incident",
+            "collector": "statuspage_api",
+            "enabled": true,
+            "assets": ["ABC"],
+            "homepage_url": "https://status.example.test"
+          }
+        ]
+        """,
+        encoding="utf-8",
+    )
+    event_time = datetime(2026, 7, 6, 12, 0, tzinfo=timezone.utc)
+    event = NewsEvent.create(
+        observed_at=event_time,
+        source_type=SourceType.NETWORK_INCIDENT,
+        source_name="ABC Status",
+        source_url="https://status.example.test/incidents/1",
+        raw_text="ABC network incident",
+        assets=["ABC"],
+        raw_payload={"id": "1"},
+        published_at=event_time,
+        event_time=event_time,
+        metadata={"source_id": "abc_statuspage", "event_type": "network_incident"},
+    )
+
+    monkeypatch.setattr("tbot_cripto_news.cli.collect_statuspage_source", lambda *args, **kwargs: [event])
+    args = Namespace(
+        sources=str(sources_path),
+        output=str(output_path),
+        source_id=None,
+        include_disabled=False,
+        limit_per_source=None,
+        timeout_s=20.0,
+        dry_run=False,
+    )
+
+    first = collect_statuspage_command(args)
+    second = collect_statuspage_command(args)
+
+    assert first["written"] == 1
+    assert second["written"] == 0
+    assert first["research_boundary"]["real_trading"] is False
 
 
 def test_collect_schedules_command_writes_static_schedule(tmp_path) -> None:

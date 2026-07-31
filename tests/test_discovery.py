@@ -530,6 +530,15 @@ def test_build_news_sensitivity_baseline_comparison_flags_strong_candidate() -> 
     assert row["real_trading"] is False
     assert row["promotion_claim"] is False
 
+    comparisons_with_all = build_news_sensitivity_baseline_comparison(
+        event_rows=event_rows,
+        baseline_rows=baseline_rows,
+        min_events=3,
+        min_baselines=5,
+        include_all_event_types=True,
+    )
+    assert {item["event_type"] for item in comparisons_with_all} == {"all", "github_commit"}
+
 
 def test_build_news_sensitivity_baseline_comparison_report_writes_outputs(tmp_path) -> None:
     event_rows_path = tmp_path / "events.csv"
